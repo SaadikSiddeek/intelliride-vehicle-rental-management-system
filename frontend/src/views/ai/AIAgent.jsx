@@ -7,7 +7,7 @@ import {
   CardDescription,
   CardContent,
 } from "../../components/ui/card";
-import { Badge } from "../../components/ui/badge";
+import StatusBadge from "@/components/StatusBadge";
 export default function AIAgent() {
   return (
     <>
@@ -29,7 +29,7 @@ export default function AIAgent() {
               insights will appear here when the service is available.
             </p>
           </div>
-          <Badge tone="warning">Not connected</Badge>
+          <StatusBadge value="Not connected" />
         </CardContent>
       </Card>
       <div className="agent-grid">

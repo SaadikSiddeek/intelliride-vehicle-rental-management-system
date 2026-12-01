@@ -1,10 +1,10 @@
 import TypingIndicator from "@/components/TypingIndicator";
 import { readableChatText } from "../../lib/chat-text.mjs";
-import { useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { Bot, Check, Copy, Plus, RefreshCw, Send, Square } from "lucide-react";
 import PageHeader from "../../components/PageHeader";
 import { Button } from "../../components/ui/button";
-import useConversation from "@/hooks/useConversation";
+import { useWorkspaceTools } from "@/components/floating/workspace-tools-context";
 import "./chatbot.css";
 
 const starters = [
@@ -24,8 +24,13 @@ const time = (value) =>
     minute: "2-digit",
   });
 
-export default function AIChatbot() {
-  const {messages,draft,setDraft,status,busy,notice,setNotice,scroll,input,trackScroll,send,stop,newChat,refresh,failed} = useConversation();
+export function ChatWorkspace({ conversation, compact = false }) {
+  const {messages,draft,setDraft,status,busy,notice,setNotice,scroll,input,trackScroll,send,stop,newChat,refresh,failed} = conversation;
+  const inputId = useId();
+  useLayoutEffect(() => {
+    const node = scroll.current;
+    if (node) node.scrollTo({ top: node.scrollHeight });
+  }, [scroll]);
   const [copied,setCopied] = useState(null);
   async function copy(message) {
     try {
@@ -36,14 +41,8 @@ export default function AIChatbot() {
     }
   }
   return (
-    <>
-      <PageHeader
-        title="AI Chatbot"
-        sub_text="Guidance for your rental workspace."
-        breadcrumbs={[{ label: "AI" }, { label: "Chatbot" }]}
-      />
       <section
-        className="chat-workspace ir-chat"
+        className={"chat-workspace ir-chat" + (compact ? " compact-chat" : "")}
         aria-label="IntelliRide Assistant"
       >
         <header>
@@ -86,7 +85,7 @@ export default function AIChatbot() {
                 Ask for rental workflow guidance. Verify advice against your
                 saved records and company policy.
               </p>
-              <div className="ir-chat-starters">
+              {!compact && <div className="ir-chat-starters">
                 {starters.map((question) => (
                   <button
                     type="button"
@@ -98,7 +97,7 @@ export default function AIChatbot() {
                     {question}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
           {messages.map((message) => (
@@ -166,12 +165,12 @@ export default function AIChatbot() {
             void send();
           }}
         >
-          <label htmlFor="ai-message" className="sr-only">
+          <label htmlFor={inputId} className="sr-only">
             Message IntelliRide Assistant
           </label>
           <textarea
             ref={input}
-            id="ai-message"
+            id={inputId}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             maxLength={6000}
@@ -218,6 +217,15 @@ export default function AIChatbot() {
           Keep passwords and private customer details out of chat.
         </p>
       </section>
+  );
+}
+
+export default function AIChatbot() {
+  const { chat } = useWorkspaceTools();
+  return (
+    <>
+      <PageHeader title="AI Chatbot" sub_text="Guidance for your rental workspace." breadcrumbs={[{ label: "AI" }, { label: "Chatbot" }]} />
+      <ChatWorkspace conversation={chat} />
     </>
   );
 }

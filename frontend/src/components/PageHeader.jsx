@@ -1,3 +1,4 @@
+import PageHelp from "./PageHelp";
 import { Link } from "react-router-dom";
 import { ChevronRight, House } from "lucide-react";
 export default function PageHeader({
@@ -29,7 +30,7 @@ export default function PageHeader({
       </nav>
       <div className="page-heading-row">
         <div>
-          <h1>{title}</h1>
+          <div className="page-title-with-help"><h1>{title}</h1><PageHelp /></div>
           {sub_text && <p>{sub_text}</p>}
         </div>
         {children}

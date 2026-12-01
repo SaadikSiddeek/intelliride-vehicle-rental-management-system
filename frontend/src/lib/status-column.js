@@ -1,5 +1,6 @@
 import axiosClient from "@/axios-client";
 import { toast } from "sonner";
+import { createStatusBadge } from "./status-presentation";
 
 /** DOM formatter keeps keyboard activation native and status unchanged until confirmed. */
 export function statusColumn(resource, permitted) {
@@ -18,7 +19,9 @@ export function statusColumn(resource, permitted) {
       const row = cell.getRow().getData();
       button.disabled = !permitted || !binary || row.user_type === "super_admin";
       const track = document.createElement("span"); track.className = "record-status-track"; track.setAttribute("aria-hidden", "true");
-      const text = document.createElement("span"); text.textContent = binary ? active ? "Active" : "Inactive" : String(value);
+      const label = binary ? (active ? "Active" : "Inactive") : value;
+      let text = createStatusBadge(label);
+      if (button.disabled) return text;
       button.append(track, text);
       let pending = false;
       button.addEventListener("click", async event => {
@@ -34,7 +37,9 @@ export function statusColumn(resource, permitted) {
           cell.getTable().refreshFilter();
           toast.success(data.message);
         } catch (error) {
-          text.textContent = active ? "Active" : "Inactive";
+          const restored = createStatusBadge(label);
+          text.replaceWith(restored);
+          text = restored;
           button.disabled = false; button.removeAttribute("aria-busy");
           toast.error(error.response?.data?.message || error.message || "Unable to change status.");
         } finally { pending = false; }

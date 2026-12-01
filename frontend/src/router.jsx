@@ -3,6 +3,8 @@ import { lazy } from "react";
 import Landing from "./views/Landing";
 const AIAgent = lazy(() => import("./views/ai/AIAgent"));
 const AIChatbot = lazy(() => import("./views/ai/AIChatbot"));
+const Notifications = lazy(() => import("./views/NotificationsPage"));
+const Messages = lazy(() => import("./views/messages/Messages"));
 const Settings = lazy(() => import("./views/Settings"));
 import { createBrowserRouter } from "react-router-dom";
 const Login = lazy(() => import("./views/Login"));
@@ -56,6 +58,8 @@ const router = createBrowserRouter([
       { path: "/permission-management/manage", element: <Permissions /> },
       { path: "/ai/agent", element: <AIAgent /> },
       { path: "/ai/chatbot", element: <AIChatbot /> },
+      { path: "/notifications", element: <Notifications /> },
+      { path: "/messages", element: <Messages /> },
       { path: "/settings", element: <Settings /> },
       { path: "/company-settings", element: <CompanySettings /> },
       { path: "/my-profile", element: <MyProfile /> },

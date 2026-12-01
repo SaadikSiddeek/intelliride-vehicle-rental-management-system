@@ -1,10 +1,11 @@
+import { formatStatusCell } from "@/lib/status-presentation";
 import { vehicleModelDefaults } from "@/lib/vehicle-model-defaults.mjs";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { Plus, Trash2, Undo2, TriangleAlert } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 
 import TableSearch from "@/components/TableSearch";
 import FieldError from "@/components/ErrorField";
@@ -712,26 +713,7 @@ export default function VehicleRegistration() {
           field: "status",
           width: 170,
           hozAlign: "center",
-          formatter: (cell) => {
-            const value = cell.getValue();
-            const styles = {
-              Available: "bg-[var(--success-soft)] text-[var(--success)]",
-              Rented: "bg-[var(--info-soft)] text-primary",
-              "Under Maintenance":
-                "bg-[var(--warning-soft)] text-[var(--warning)]",
-              "Out of Service": "bg-[var(--danger-soft)] text-destructive",
-            };
-
-            const badge = document.createElement("span");
-
-            badge.className =
-              "inline-flex rounded-full px-3 py-1 text-xs font-medium " +
-              (styles[value] || "bg-muted text-foreground");
-
-            badge.textContent = value || "Unknown";
-
-            return badge;
-          },
+          formatter: formatStatusCell,
         },
         {
           title: "Actions",

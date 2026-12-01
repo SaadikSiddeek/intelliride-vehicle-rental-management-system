@@ -29,15 +29,16 @@ class EncryptedIdentifiers
         return $value;
     }
 
-    private function encode($value, string $key = '')
+    private function encode($value, string $key = '', bool $workspace = false)
     {
+        if ($workspace && in_array($key, ['body', 'preview', 'name', 'description'], true)) return $value;
         if (is_array($value)) {
             foreach (['booking_id' => 'booking', 'rental_id' => 'rental', 'invoice_id' => 'invoice'] as $field => $type) {
                 if (isset($value[$field]) && ctype_digit((string) $value[$field])) $value[$type.'_number'] ??= CodeGenerator::reference($type, $value[$field]);
             }
             if (isset($value['id'], $value['pickup_at'], $value['status'])) $value['booking_code'] ??= CodeGenerator::reference('booking', $value['id']);
             if (isset($value['ID'], $value['rental_snapshot'])) $value['rental_number'] ??= CodeGenerator::reference('rental', $value['ID']);
-            foreach ($value as $name => $item) $value[$name] = $this->encode($item, is_int($name) ? $key : $name);
+            foreach ($value as $name => $item) $value[$name] = $this->encode($item, is_int($name) ? $key : $name, $workspace);
             return $value;
         }
         if (($this->identifier($key) || in_array($key, ['features', 'feature_ids', 'remove_images', 'removed_image_ids'], true)) && (is_int($value) || is_string($value)) && ctype_digit((string) $value) && (int) $value > 0) return Helpers::encryptVal($value);
@@ -65,7 +66,7 @@ class EncryptedIdentifiers
         if ($request->header('X-IntelliRide-Identifiers') === 'encrypted-v1' && $response instanceof JsonResponse && $response->isSuccessful()) {
             $body = $response->getData(true);
             if ($request->is('api/fetch_booking_data') && isset($body['data']['ID'])) $body['data']['booking_code'] = CodeGenerator::reference('booking', $body['data']['ID']);
-            $response->setData($this->encode($body));
+            $response->setData($this->encode($body, workspace: $request->is('api/workspace/*')));
             $response->headers->set('Vary', 'X-IntelliRide-Identifiers');
             $response->headers->set('Cache-Control', 'private, no-store');
         }

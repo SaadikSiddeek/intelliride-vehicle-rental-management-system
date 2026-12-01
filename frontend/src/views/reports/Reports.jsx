@@ -1,3 +1,4 @@
+import { formatStatusCell } from "@/lib/status-presentation";
 import { formatDecimal, formatNumber } from "@/lib/display-values.mjs";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
@@ -5,7 +6,7 @@ import DateRange from "@/components/forms/DateRange";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -44,7 +45,7 @@ function ReportScreen({ type }) {
         title: column, field: column, minWidth: 150,
         hozAlign: numericColumns.has(column) ? "right" : "left",
         sorter: numericColumns.has(column) ? "number" : "string",
-        formatter: moneyColumns.has(column) ? cell => formatDecimal(cell.getValue())
+        formatter: /(?:^| )status$/i.test(column) ? formatStatusCell : moneyColumns.has(column) ? cell => formatDecimal(cell.getValue())
           : numericColumns.has(column) ? cell => formatNumber(cell.getValue()) : "plaintext",
       })));
       await table.current?.setData(data.data.map((row, index) => ({ id: index, ...row })));

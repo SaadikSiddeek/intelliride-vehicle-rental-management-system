@@ -1,3 +1,5 @@
+import StatusBadge from "@/components/StatusBadge";
+import { formatStatusCell } from "@/lib/status-presentation";
 import { formatMoney } from "@/lib/display-values.mjs";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
@@ -7,7 +9,7 @@ import { tableAction } from "@/lib/table-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { Plus } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -26,7 +28,7 @@ const ENDPOINTS = { invoices: "/get_invoices", payments: "/get_payments", refund
 export function InvoiceSummary({ invoice }) {
   const s = invoice?.summary;
   if (!s) return null;
-  return <dl className="space-y-2 rounded-lg bg-secondary/40 p-4 text-sm">{[["Invoice", s.invoice_number], ["Payment status", s.payment_status], ["Invoice total", formatMoney(s.total)], ["Original booking advances", formatMoney(s.booking_advances)], ["Additional rental payments", formatMoney(s.additional_payments)], ["Cash received — excluding deposits", formatMoney(s.cash_received)], ["Deposit applied to approved charges", formatMoney(s.deposit_applied)], ["Invoice outstanding", formatMoney(s.balance)], ["Deposit received", formatMoney(s.deposit_received)], ["Deposit refunded", formatMoney(s.deposit_refunded)], ["Deposit still held", formatMoney(s.deposit_held)]].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl>;
+  return <dl className="space-y-2 rounded-lg bg-secondary/40 p-4 text-sm">{[["Invoice", s.invoice_number], ["Payment status", <StatusBadge value={s.payment_status} />], ["Invoice total", formatMoney(s.total)], ["Original booking advances", formatMoney(s.booking_advances)], ["Additional rental payments", formatMoney(s.additional_payments)], ["Cash received — excluding deposits", formatMoney(s.cash_received)], ["Deposit applied to approved charges", formatMoney(s.deposit_applied)], ["Invoice outstanding", formatMoney(s.balance)], ["Deposit received", formatMoney(s.deposit_received)], ["Deposit refunded", formatMoney(s.deposit_refunded)], ["Deposit still held", formatMoney(s.deposit_held)]].map(([label, value]) => <div key={label} className="flex justify-between gap-4"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-semibold tabular-nums">{value}</dd></div>)}</dl>;
 }
 
 export default function FinancePage({ mode }) {
@@ -60,7 +62,7 @@ export default function FinancePage({ mode }) {
   useEffect(() => {
     const fields = mode === "invoices" ? [["Invoice", "invoice_number"], ["Issued", "issued_on"], ["Customer", "customer_name"], ["Vehicle", "vehicle_number"], ["Rental", "rental_number"], ["Payment status", "payment_status"], ["Total", "total"], ["Outstanding", "balance"]] : mode === "payments" ? [["Receipt", "id"], ["Source", "source"], ["Invoice", "invoice_number"], ["Booking", "booking_number"], ["Date", "paid_on"], ["Amount", "amount"], ["Method", "method"], ["Reference", "reference"], ["Recorded by", "recorded_by_name"]] : [ ["Invoice", "invoice_number"], ["Rental", "rental_number"], ["Amount", "amount"], ["Method", "method"], ["Reference", "reference"], ["Recorded by", "recorded_by_name"], ["Recorded at", "created_at"]];
     const instance = new Tabulator(tableElement.current, { index: "id", layout: "fitColumns", maxHeight: "550px", placeholder: `No ${TITLES[mode].toLowerCase()} found.`, columns: [
-      ...fields.map(([title, field]) => ({ title, field, minWidth: 135, formatter: ["amount", "total", "balance"].includes(field) ? (cell) => formatMoney(cell.getValue()) : "plaintext" })),
+      ...fields.map(([title, field]) => ({ title, field, minWidth: 135, formatter: field === "payment_status" ? formatStatusCell : ["amount", "total", "balance"].includes(field) ? (cell) => formatMoney(cell.getValue()) : "plaintext" })),
       { title: "Actions", minWidth: 85, headerSort: false, formatter: () => tableAction("view", "View finance record", ""), cellClick: (event, cell) => { if (event.target.closest("button")) void openForm(cell.getRow().getData()); } },
     ] }); table.current = instance; instance.on("tableBuilt", loadTable);
     return () => { listRequest.current?.abort(); formRequest.current?.abort(); contextRequest.current?.abort(); instance.off("tableBuilt", loadTable); instance.destroy(); table.current = null; };

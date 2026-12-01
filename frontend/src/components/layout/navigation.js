@@ -25,6 +25,7 @@ export const navigation = [
     label: "OVERVIEW",
     items: [
       { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { label: "Messages", to: "/messages", icon: MessageSquare },
     ],
   },
   {

@@ -1,3 +1,5 @@
+import StatusBadge from "@/components/StatusBadge";
+import { formatStatusCell } from "@/lib/status-presentation";
 import { formatMoney } from "@/lib/display-values.mjs";
 import { suggestedHandoverPickup } from "@/lib/handover-context.mjs";
 import PermissionGate from "@/components/PermissionGate";
@@ -6,7 +8,7 @@ import { tableAction } from "@/lib/table-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { Plus, Download } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -182,7 +184,7 @@ export default function ActiveRental() {
           title,
           field,
           minWidth: 145,
-          formatter: "plaintext",
+          formatter: field === "status" ? formatStatusCell : "plaintext",
         })),
         {
           title: "Actions",
@@ -209,12 +211,14 @@ export default function ActiveRental() {
     };
   }, [loadTable, openForm]);
 
-  async function selectBooking(id) {
+  async function selectBooking(id, refresh = false) {
     contextRequest.current?.abort();
-    setContext(null);
-    clearErrors(["booking_id", "actual_pickup_at", "deposit_received"]);
-    setValue("actual_pickup_at", "");
-    setValue("deposit_received", "");
+    if (!refresh) {
+      setContext(null);
+      setValue("actual_pickup_at", "");
+      setValue("deposit_received", "");
+    }
+    clearErrors(refresh ? ["actual_pickup_at"] : ["booking_id", "actual_pickup_at", "deposit_received"]);
     setFormError("");
     if (!id) {
       setContextLoading(false);
@@ -232,12 +236,13 @@ export default function ActiveRental() {
       if (!request.signal.aborted) {
         setContext(data.data);
         const suggestedPickup = suggestedHandoverPickup(data.data);
-        setValue("actual_pickup_at", suggestedPickup, { shouldValidate: Boolean(suggestedPickup) });
-        setValue("starting_odometer", String(data.data.mileage || 0));
-        setValue(
-          "deposit_received",
-          data.data.pricing_snapshot.security_deposit,
-        );
+        if (!refresh || (!methods.getValues("actual_pickup_at") && suggestedPickup)) {
+          setValue("actual_pickup_at", suggestedPickup, { shouldValidate: Boolean(suggestedPickup) });
+        }
+        if (!refresh) {
+          setValue("starting_odometer", String(data.data.mileage || 0));
+          setValue("deposit_received", data.data.pricing_snapshot.security_deposit);
+        }
       }
     } catch (error) {
       if (!request.signal.aborted)
@@ -245,6 +250,7 @@ export default function ActiveRental() {
           error.response?.data?.message || "Unable to load booking details.",
         );
     } finally {
+      if (contextRequest.current === request) contextRequest.current = null;
       if (!request.signal.aborted) setContextLoading(false);
     }
   }
@@ -414,11 +420,11 @@ export default function ActiveRental() {
                 Loading handover details...
               </p>
             )}
-            {!record && context && <div role="status" className="mb-4 rounded-lg border border-border bg-muted/30 p-4 text-sm"><p>{context.handover_notice || `Server time: ${context.server_now?.replace("T", " ")} ${context.rental_timezone}. Pickup window: ${context.pickup_min?.replace("T", " ")} to ${context.pickup_max?.replace("T", " ")}.`}</p><button type="button" className="btn-secondary mt-3" disabled={busy || contextLoading} onClick={() => void selectBooking(methods.getValues("booking_id"))}>Refresh eligibility</button></div>}
+            {!record && context && <div role="status" className="mb-4 rounded-lg border border-border bg-muted/30 p-4 text-sm"><p>{context.handover_notice || `Server time at last check: ${context.server_now?.replace("T", " ")} ${context.rental_timezone}. Pickup window: ${context.pickup_min?.replace("T", " ")} to ${context.pickup_max?.replace("T", " ")}.`}</p><button type="button" className="btn-secondary mt-3" disabled={busy || contextLoading} onClick={() => void selectBooking(methods.getValues("booking_id"), true)}>Refresh eligibility</button></div>}
             {record && (
               <div className="mb-5 rounded-lg bg-secondary p-4 text-sm">
                 <p>
-                  {record.status} · Handed over by {record.handover_staff_name}
+                  <StatusBadge value={record.status} /> · Handed over by {record.handover_staff_name}
                 </p>
                 <p>
                   {snapshot.customer.name} · {snapshot.vehicle.number} ·{" "}
@@ -543,7 +549,7 @@ export default function ActiveRental() {
                     </div>
                   </FormSection>
                   <FormSection title="Pickup inspection">
-                    <p className="mb-4 text-sm text-muted-foreground">Enter the actual pickup time in {context?.rental_timezone || "Asia/Colombo"}, even if your device uses another timezone. Pickup must be at or after reserved pickup, before expected return, and no later than the current time.</p>
+                    <p className="mb-4 text-sm text-muted-foreground">Enter the actual pickup time in {context?.rental_timezone || "Asia/Colombo"}, even if your device uses another timezone. Pickup can be recorded up to 30 minutes before the reservation starts. Use a time before the expected return and no later than the current time.</p>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {field(
                         "actual_pickup_at",

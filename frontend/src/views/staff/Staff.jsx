@@ -4,7 +4,7 @@ import PermissionGate from "@/components/PermissionGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { TriangleAlert, UserRoundPlus } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 
 import FieldError from "@/components/ErrorField";
 import TableSearch from "@/components/TableSearch";

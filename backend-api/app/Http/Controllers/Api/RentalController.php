@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
+use App\Services\SmsService;
 
 class RentalController extends Controller
 {
@@ -161,7 +162,7 @@ class RentalController extends Controller
                 $staff = ctype_digit((string) $user->emp_id) ? DB::table('staff_tb')->where('ID', $user->emp_id)->where('status', 1)->first() : null;
                 $staffName = $staff ? trim($staff->first_name . ' ' . $staff->last_name) : $user->username;
                 $block = DB::table('vehicle_unavailability_tb')->insertGetId(['vehicle_id' => $vehicle->ID, 'booking_id' => $booking->ID, 'kind' => 'Active Rental', 'status' => 'Active', 'starts_at' => $pickup->format('Y-m-d H:i:s'), 'ends_at' => null, 'notes' => 'Open-ended rental block; close only after reviewed return finalization.', 'created_at' => now(), 'updated_at' => now()], 'ID');
-                $id = Rental::query()->create([
+                $rental = Rental::query()->create([
                     'booking_id' => $booking->ID,
                     'vehicle_id' => $vehicle->ID,
                     'customer_id' => $customer->ID,
@@ -194,7 +195,8 @@ class RentalController extends Controller
                         'return_policy' => app(BusinessProfileService::class)->policy()
                     ],
                     'status' => 'Active',
-                ])->ID;
+                ]);
+                $id = $rental->ID;
                 if ($deposit > 0) {
                     DB::table('rental_deposit_tb')->insert(['rental_id' => $id, 'entry_type' => 'Received', 'amount' => BookingService::money($deposit), 'method' => $data['deposit_method'], 'reference' => $data['deposit_reference'] ?? null, 'reason' => 'Agreed refundable security deposit collected at handover.', 'recorded_by' => $user->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()]);
                 }
@@ -205,6 +207,37 @@ class RentalController extends Controller
                 }
                 DB::table('booking_tb')->where('ID', $booking->ID)->update(['status' => 'Converted to Rental', 'updated_by' => $user->getAuthIdentifier(), 'updated_at' => now()]);
                 DB::table('vehicle_tb')->where('ID', $vehicle->ID)->update(['status' => 'Rented', 'mileage' => $data['starting_odometer'], 'updated_at' => now()]);
+
+                $sms = app(SmsService::class);
+                $context = [
+                    'rental_id' => (int) $id,
+                    'event' => 'rental_handover',
+                ];
+
+                $sms->afterCommit(function () use ($sms, $rental, $pickup, $reservedEnd, $context) {
+                    $snapshot = $rental->rental_snapshot;
+                    $customerName = $snapshot['customer']['name'];
+                    $vehicleName = $snapshot['vehicle']['name'];
+                    $vehicleNumber = $snapshot['vehicle']['number'];
+                    $vehicleLabel = $vehicleName
+                        ? "{$vehicleName} ({$vehicleNumber})"
+                        : $vehicleNumber;
+
+                    $pickupTime = $pickup->format('d M Y, g:i A');
+                    $returnTime = $reservedEnd->format('d M Y, g:i A');
+                    $fuel = rtrim(rtrim(number_format((float) $rental->pickup_fuel_litres, 3, '.', ''), '0'), '.');
+                    $odometer = number_format((int) $rental->starting_odometer);
+
+                    $message = "Hi {$customerName}, your vehicle has been handed over. "
+                        . "IntelliRide rental #{$rental->ID} is now active.\n"
+                        . "Vehicle: {$vehicleLabel}\n"
+                        . "Collected: {$pickupTime} at {$snapshot['pickup_branch']}\n"
+                        . "Fuel at pickup: {$fuel} L\n"
+                        . "Odometer at pickup: {$odometer} km\n"
+                        . "Return due: {$returnTime}";
+
+                    $sms->send($snapshot['customer']['phone'], $message, $context);
+                }, $context);
 
                 return $id;
             });

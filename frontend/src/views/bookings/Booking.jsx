@@ -1,3 +1,5 @@
+import StatusBadge from "@/components/StatusBadge";
+import { formatStatusCell } from "@/lib/status-presentation";
 import { formatMoney } from "@/lib/display-values.mjs";
 import BookingDateAmendment from "./BookingDateAmendment";
 import usePermissions from "@/hooks/usePermissions";
@@ -7,7 +9,7 @@ import { tableAction } from "@/lib/table-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { Plus } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -250,7 +252,7 @@ export default function Booking() {
           title,
           field,
           minWidth: 140,
-          formatter: "plaintext",
+          formatter: ["status", "payment_status"].includes(field) ? formatStatusCell : "plaintext",
         })),
         {
           title: "Total",
@@ -461,7 +463,7 @@ export default function Booking() {
             )}
             {readOnly && (
               <p className="mb-4 rounded-lg bg-secondary p-3 text-sm">
-                {record.status} · {record.payment_status}. Confirmed pricing is
+                <StatusBadge value={record.status} /> <StatusBadge value={record.payment_status} /> Confirmed pricing is
                 preserved. Cancellation retains payments for finance review.
               </p>
             )}
@@ -747,7 +749,7 @@ export default function Booking() {
                   {record?.payments?.length > 0 && (
                     <p className="text-sm">
                       {record.payments.length} payment record(s) retained.
-                      Payment status: {record.payment_status}.
+                      Payment status <StatusBadge value={record.payment_status} />
                     </p>
                   )}
                   {can("bookings.cancel") && record && ["Draft", "Confirmed"].includes(record.status) && (

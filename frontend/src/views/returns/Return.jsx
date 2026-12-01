@@ -1,3 +1,4 @@
+import { formatStatusCell } from "@/lib/status-presentation";
 import { formatMoney } from "@/lib/display-values.mjs";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
@@ -6,7 +7,7 @@ import { tableAction } from "@/lib/table-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { Plus } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -72,7 +73,7 @@ export default function Return() {
   }, [reset, review]);
   useEffect(() => {
     const instance = new Tabulator(tableElement.current, { index: "id", layout: "fitColumns", maxHeight: "550px", placeholder: "No return assessments found.",
-      columns: [...[["Rental", "rental_number"], ["Customer", "customer_name"], ["Vehicle", "vehicle_number"], ["Actual return", "actual_return_at"], ["Ending km", "ending_odometer"], ["Received by", "receiving_staff_name"], ["Status", "status"]].map(([title, field]) => ({ title, field, minWidth: 140, formatter: "plaintext" })),
+      columns: [...[["Rental", "rental_number"], ["Customer", "customer_name"], ["Vehicle", "vehicle_number"], ["Actual return", "actual_return_at"], ["Ending km", "ending_odometer"], ["Received by", "receiving_staff_name"], ["Status", "status"]].map(([title, field]) => ({ title, field, minWidth: 140, formatter: field === "status" ? formatStatusCell : "plaintext" })),
         { title: "Actions", field: "id", minWidth: 90, headerSort: false, formatter: () => tableAction("review", "Review return", ""), cellClick: (event, cell) => { if (event.target.closest("button")) void openForm(cell.getValue()); } }] });
     table.current = instance; instance.on("tableBuilt", loadTable);
   return () => { listRequest.current?.abort(); formRequest.current?.abort(); contextRequest.current?.abort(); instance.off("tableBuilt", loadTable); instance.destroy(); table.current = null; };

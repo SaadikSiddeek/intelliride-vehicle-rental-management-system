@@ -25,7 +25,8 @@ it('serves grounded public suggestions and retains private AI authentication', f
  $this->getJson('/api/ai/health')->assertUnauthorized();
  $this->postJson('/api/ai/chat',['message'=>'Hello'])->assertUnauthorized();
  $this->getJson('/api/public/product')->assertOk()->assertJsonCount(3,'plans');
- expect(file_get_contents(resource_path('public/product.json')))->toBe(file_get_contents(base_path('../frontend/src/data/public-product.json')));
+ $normalize = fn ($path) => str_replace("\r\n", "\n", file_get_contents($path));
+ expect($normalize(resource_path('public/product.json')))->toBe($normalize(base_path('../frontend/src/data/public-product.json')));
 });
 it('preserves singleton branch edits and prevents second branch creation', function () {
  DB::table('branch_tb')->where('ID',1)->update(['branch_name'=>'Owner edited name']);

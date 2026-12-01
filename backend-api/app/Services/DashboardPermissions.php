@@ -16,7 +16,7 @@ class DashboardPermissions
         $staff = $p->can($user, 'dashboard.staff_activity');
         $data['visibility'] = compact('finance', 'operations', 'staff');
         if (! $finance) {
-            unset($data['period'], $data['daily'], $data['analytics']['previous']);
+            unset($data['period'], $data['daily'], $data['payment_methods'], $data['analytics']['previous']);
             foreach (['outstanding_invoices', 'outstanding_balance', 'deposit_held', 'completed_deposit_count', 'completed_deposit_unsettled'] as $key) {
                 unset($data['current'][$key]);
             }

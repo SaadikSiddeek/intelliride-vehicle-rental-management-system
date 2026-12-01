@@ -1,4 +1,5 @@
 import UserAvatar from "./UserAvatar";
+import Notifications from "./Notifications";
 import { useContext } from "react";
 import { BusinessBrandContext } from "@/contexts/business-brand-context";
 import { useEffect, useState } from "react";
@@ -83,6 +84,7 @@ export default function Header({ user, onLogout, setMobileOpen }) {
         >
           <Settings2 size={17} />
         </Link>
+        <Notifications key={user?.ID} />
         <ThemeToggle />
         <div className="header-divider" />
         <details className="profile-menu">

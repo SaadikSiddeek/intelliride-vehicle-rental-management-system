@@ -1,3 +1,4 @@
+import { identifierKey } from "@/lib/opaque-identifiers.mjs";
 import { canVisit } from "@/lib/permissions";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +11,8 @@ import { useTheme } from "../contexts/theme-context";
 import Brand from "./layout/Brand";
 import ApiFailureBanner from "./ApiFailureBanner";
 import InitialPasswordChange from "./InitialPasswordChange";
-import FloatingCalculator from "./calculator/FloatingCalculator";
+import FloatingTools from "./floating/FloatingTools";
+import WorkspaceToolsProvider from "./floating/WorkspaceToolsProvider";
 
 export default function DefaultLayout() {
   const { pathname } = useLocation();
@@ -63,12 +65,13 @@ export default function DefaultLayout() {
   if (user?.must_change_password) return <InitialPasswordChange onLogout={onLogout} />;
 
   return (
-    <div className="app-shell">
+    <WorkspaceToolsProvider key={identifierKey(user?.ID)} account={identifierKey(user?.ID)}>
+      <div className="app-shell">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
 
-      <FloatingCalculator />
+      <FloatingTools />
       <Sidebar
         onLogout={onLogout}
         sidebarOpen={sidebarOpen}
@@ -85,6 +88,7 @@ export default function DefaultLayout() {
           {canVisit(user, pathname) ? <Outlet key={JSON.stringify([user?.authorization_mode, user?.effective_permissions])} /> : <section className="rounded-xl border border-border bg-card p-8 text-center" role="alert"><ShieldCheck className="mx-auto mb-4 text-muted-foreground" /><h1 className="text-xl font-semibold">Access denied</h1><p className="mt-2 text-muted-foreground">Your account has not been assigned access to this page. Contact your administrator.</p></section>}
         </main>
       </div>
-    </div>
+      </div>
+    </WorkspaceToolsProvider>
   );
 }

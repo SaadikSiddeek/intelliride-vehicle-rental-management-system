@@ -31,6 +31,22 @@ Route::get('/public/ai-health', [\App\Http\Controllers\Api\PublicHelpController:
 Route::get('/public/product', [\App\Http\Controllers\Api\PublicHelpController::class, 'product'])->middleware('throttle:30,1,public-product');
 Route::post('/public/chat', [\App\Http\Controllers\Api\PublicHelpController::class, 'chat'])->middleware('throttle:10,1,public-chat');
 
+// Account-scoped workspace actions enforce membership and recipient ownership in their controllers.
+Route::prefix('workspace')->middleware(['auth:sanctum', 'active.account', 'throttle:120,1,workspace'])->group(function () {
+        Route::get('preferences', [\App\Http\Controllers\Api\WorkspacePreferenceController::class, 'show']);
+        Route::patch('preferences', [\App\Http\Controllers\Api\WorkspacePreferenceController::class, 'update']);
+        Route::controller(\App\Http\Controllers\Api\MessagingController::class)->where(['id' => '(?:[1-9][0-9]{0,18}|ir1\.[a-f0-9]{32}\.[A-Za-z0-9_-]+)'])->group(function () {
+            Route::get('contacts', 'contacts');
+            Route::get('conversations', 'index');
+            Route::post('conversations', 'start')->middleware('throttle:30,1,workspace-write');
+            Route::get('conversations/{id}/messages', 'history');
+            Route::post('conversations/{id}/messages', 'send')->middleware('throttle:30,1,workspace-write');
+            Route::post('conversations/{id}/read', 'read');
+        });
+        Route::get('notifications', [\App\Http\Controllers\Api\WorkspaceNotificationController::class, 'index']);
+        Route::post('notifications/read', [\App\Http\Controllers\Api\WorkspaceNotificationController::class, 'read']);
+});
+
 Route::middleware(['auth:sanctum', 'active.account', 'permissions', 'installation.branch'])->group(function () {
     Route::get('/ai/health', [\App\Http\Controllers\Api\AIChatController::class, 'health'])->middleware('throttle:30,1');
     Route::post('/ai/chat', [\App\Http\Controllers\Api\AIChatController::class, 'chat'])->middleware('throttle:10,1');

@@ -1,10 +1,12 @@
+import StatusBadge from "@/components/StatusBadge";
+import { formatStatusCell } from "@/lib/status-presentation";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
 import { tableAction } from "@/lib/table-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { Plus } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import axiosClient from "@/axios-client";
 import PageHeader from "@/components/PageHeader";
@@ -45,7 +47,7 @@ export default function FleetPage({ mode }) {
   useEffect(() => {
     const fields = documents ? [["Vehicle", "vehicle_number"], ["Document type", "document_type"], ["Number", "document_number"], ["Issue date", "issued_on"], ["Expiry date", "expires_on"], ["Status", "status"], ["Uploaded by", "uploaded_by"]] : [["Vehicle", "vehicle_number"], ["Service", "service_type"], ["Starts", "starts_at"], ["Expected end", "ends_at"], ["Status", "status"], ["Completed", "completed_at"]];
     const instance = new Tabulator(tableElement.current, { index: "id", layout: "fitColumns", maxHeight: "550px", placeholder: `No ${documents ? "vehicle documents" : "maintenance records"} found.`, columns: [
-      ...fields.map(([title, field]) => ({ title, field, minWidth: 145, formatter: "plaintext" })),
+      ...fields.map(([title, field]) => ({ title, field, minWidth: 145, formatter: field === "status" ? formatStatusCell : "plaintext" })),
       { title: "Actions", minWidth: documents ? 150 : 90, headerSort: false, formatter: cell => documents ? tableAction("view", "View document", "view") + (cell.getRow().getData().status === "Superseded" || !can("vehicle_documents.create") ? "" : tableAction("renew", "Renew document", "renew")) : tableAction(cell.getRow().getData().status === "Scheduled" ? "edit" : "view", cell.getRow().getData().status === "Scheduled" ? "Edit maintenance" : "View maintenance", ""), cellClick: (event, cell) => { const button = event.target.closest("button"); if (button) openForm(cell.getRow().getData(), button.dataset.action === "renew"); } },
     ] }); table.current = instance; instance.on("tableBuilt", loadTable);
     return () => { listRequest.current?.abort(); formRequest.current?.abort(); instance.off("tableBuilt", loadTable); instance.destroy(); table.current = null; };
@@ -101,8 +103,8 @@ export default function FleetPage({ mode }) {
             {field("notes", "Maintenance notes *", <Textarea id="notes" rows={3} maxLength={4000} {...register("notes", required("Maintenance notes"))} />)}
           </>}
         </div></FormSection></fieldset></form></FormProvider>
-        {documents && record && can("vehicle_documents.download") && <FormSection title="Saved document"><p className="mb-3 text-sm">{record.vehicle_number} · {record.document_type} · {record.status}</p><button type="button" className="btn-primary" onClick={() => void loadDocument()}>Load Private Document</button>{preview && <div className="mt-3 flex gap-4 text-sm text-primary"><a href={preview} target="_blank" rel="noreferrer">View document</a><a href={preview} download={`vehicle-document-${record.id}`}>Download document</a></div>}</FormSection>}
-        {!documents && record && <FormSection title="Maintenance workflow"><p className="mb-3 text-sm">Current status: {record.status}</p>{isDirty && <p className="mb-3 text-sm text-destructive">Save schedule changes before changing status.</p>}
+        {documents && record && can("vehicle_documents.download") && <FormSection title="Saved document"><p className="mb-3 text-sm">{record.vehicle_number} · {record.document_type} · <StatusBadge value={record.status} /></p><button type="button" className="btn-primary" onClick={() => void loadDocument()}>Load Private Document</button>{preview && <div className="mt-3 flex gap-4 text-sm text-primary"><a href={preview} target="_blank" rel="noreferrer">View document</a><a href={preview} download={`vehicle-document-${record.id}`}>Download document</a></div>}</FormSection>}
+        {!documents && record && <FormSection title="Maintenance workflow"><p className="mb-3 text-sm">Current status <StatusBadge value={record.status} /></p>{isDirty && <p className="mb-3 text-sm text-destructive">Save schedule changes before changing status.</p>}
           {record.status === "Scheduled" && (can("maintenance.start") || can("maintenance.cancel")) && <div className="flex gap-3"><PermissionGate permission={"maintenance.start"}><button type="button" className="btn-primary" disabled={busy || isDirty} onClick={() => void changeStatus("Active")}>Start Maintenance</button></PermissionGate><PermissionGate permission={"maintenance.cancel"}><button type="button" className="btn-primary" disabled={busy || isDirty} onClick={() => void changeStatus("Cancelled")}>Cancel Schedule</button></PermissionGate></div>}
           {record.status === "Active" && can("maintenance.complete") && <div className="space-y-3"><label htmlFor="maintenance_release" className="block text-sm font-semibold">Status after maintenance</label><NativeSelect id="maintenance_release" value={release} onChange={(event) => setRelease(event.target.value)}>{["Inspection Required", "Cleaning", "Available", "Out of Service"].map((value) => <option key={value} value={value}>{value}</option>)}</NativeSelect><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={releaseApproved} onChange={(event) => setReleaseApproved(event.target.checked)} />I inspected and approve releasing this vehicle if Available is selected.</label><button type="button" className="btn-primary" disabled={busy} onClick={() => void changeStatus("Completed")}>Complete Maintenance</button></div>}
         </FormSection>}

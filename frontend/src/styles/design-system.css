@@ -544,6 +544,12 @@ label:has(input:focus-visible) {
   color: var(--muted-foreground);
   white-space: nowrap;
 }
+.status-badge > svg { flex: none; }
+.status-badge {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 11px;
+}
+.status-badge.status-md { font-size: 12px; padding: 4px 10px; }
 .status-success {
   background: var(--success-soft);
   color: var(--success);
@@ -560,6 +566,9 @@ label:has(input:focus-visible) {
   background: var(--info-soft);
   color: var(--primary);
 }
+.status-purple { color: color-mix(in srgb, #8958d5 62%, var(--foreground)); background: color-mix(in srgb, #8958d5 13%, var(--card)); }
+.status-teal { color: color-mix(in srgb, #008478 66%, var(--foreground)); background: color-mix(in srgb, #008478 12%, var(--card)); }
+.status-orange { color: color-mix(in srgb, #b65112 66%, var(--foreground)); background: color-mix(in srgb, #b65112 13%, var(--card)); }
 .sample-notice {
   display: flex;
   align-items: center;

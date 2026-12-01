@@ -19,6 +19,7 @@ class DashboardAnalyticsService
         $i = (clone $base)->selectRaw('COUNT(*) as count, COALESCE(SUM(i.total-i.tax),0) as revenue, COALESCE(SUM(i.total),0) as gross, COALESCE(SUM(i.tax),0) as tax, COALESCE(SUM(i.discount),0) as discount, COALESCE(SUM(i.additional_charges),0) as additional')->first();
         $daily = [];
         $cash = 0;
+        $methods = [];
         foreach ((clone $base)->selectRaw('i.issued_on as day, SUM(i.total-i.tax) as amount')->groupBy('i.issued_on')->get() as $d) {
             $daily[$d->day] = ['date' => $d->day, 'revenue' => (float) $d->amount, 'cash' => 0];
         }
@@ -30,10 +31,12 @@ class DashboardAnalyticsService
                 $q->join('booking_tb as b', 'b.ID', '=', 'p.booking_id');
             }
             $this->scope($q, 'b.pickup_branch_id', $branch)->whereBetween('p.paid_on', [$f['from'], $f['to']]);
-            foreach ($q->selectRaw('p.paid_on as day, SUM(p.amount) as amount')->groupBy('p.paid_on')->get() as $d) {
-                $cash += BookingService::cents($d->amount);
+            foreach ($q->selectRaw('p.paid_on as day, p.method, SUM(p.amount) as amount')->groupBy('p.paid_on', 'p.method')->get() as $d) {
+                $amount = BookingService::cents($d->amount);
+                $cash += $amount;
+                $methods[$d->method] = ($methods[$d->method] ?? 0) + $amount;
                 $daily[$d->day] ??= ['date' => $d->day, 'revenue' => 0, 'cash' => 0];
-                $daily[$d->day]['cash'] += BookingService::cents($d->amount) / 100;
+                $daily[$d->day]['cash'] += $amount / 100;
             }
         }
         $start = CarbonImmutable::parse($f['from'], config('rental.timezone'));
@@ -44,7 +47,9 @@ class DashboardAnalyticsService
             $series[] = $daily[$day->toDateString()] ?? ['date' => $day->toDateString(), 'revenue' => 0, 'cash' => 0];
         }
 
-        return ['period' => ['Recognized Revenue' => BookingService::money(BookingService::cents($i->revenue)), 'Invoice Total' => BookingService::money(BookingService::cents($i->gross)), 'Tax' => BookingService::money(BookingService::cents($i->tax)), 'Discount' => BookingService::money(BookingService::cents($i->discount)), 'Additional Charges' => BookingService::money(BookingService::cents($i->additional)), 'Rental Cash Received' => BookingService::money($cash), 'Deposit Received' => BookingService::money(BookingService::cents($deposit['Received'] ?? '0')), 'Deposit Applied' => BookingService::money(BookingService::cents($deposit['Applied'] ?? '0')), 'Deposit Refunded' => BookingService::money(BookingService::cents($deposit['Refunded'] ?? '0')), 'invoices_issued' => (int) $i->count], 'daily' => $series];
+        return ['period' => ['Recognized Revenue' => BookingService::money(BookingService::cents($i->revenue)), 'Invoice Total' => BookingService::money(BookingService::cents($i->gross)), 'Tax' => BookingService::money(BookingService::cents($i->tax)), 'Discount' => BookingService::money(BookingService::cents($i->discount)), 'Additional Charges' => BookingService::money(BookingService::cents($i->additional)), 'Rental Cash Received' => BookingService::money($cash), 'Deposit Received' => BookingService::money(BookingService::cents($deposit['Received'] ?? '0')), 'Deposit Applied' => BookingService::money(BookingService::cents($deposit['Applied'] ?? '0')), 'Deposit Refunded' => BookingService::money(BookingService::cents($deposit['Refunded'] ?? '0')), 'invoices_issued' => (int) $i->count], 'daily' => $series, 'payment_methods' => collect($methods)->sortDesc()->map(fn ($amount, $method) => [
+            'method' => $method, 'amount' => BookingService::money($amount),
+        ])->values()->all()];
     }
 
     public function operations(array $f): array
@@ -54,7 +59,9 @@ class DashboardAnalyticsService
         $branch = $f['branch_id'] ?? null;
         $bookings = $this->scope(DB::table('booking_tb as b')->join('customer_tb as c', 'c.ID', '=', 'b.customer_id')->join('vehicle_tb as v', 'v.ID', '=', 'b.vehicle_id')->join('branch_tb as br', 'br.ID', '=', 'b.pickup_branch_id'), 'b.pickup_branch_id', $branch);
         $pickups = (clone $bookings)->where('b.status', 'Confirmed')->where('b.pickup_at', '>=', $wall)->orderBy('b.pickup_at')->limit(6)->get(['b.ID as id', 'c.full_name as customer', 'v.vehicle_number as vehicle', 'br.branch_name as branch', 'b.pickup_at', 'b.status']);
-        $trend = (clone $bookings)->whereBetween('b.pickup_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])->selectRaw('DATE(b.pickup_at) as date, COUNT(*) as bookings')->groupByRaw('DATE(b.pickup_at)')->orderBy('date')->get();
+        $scheduled = (clone $bookings)->whereBetween('b.pickup_at', [$f['from'].' 00:00:00', $f['to'].' 23:59:59']);
+        $trend = (clone $scheduled)->selectRaw('DATE(b.pickup_at) as date, COUNT(*) as bookings')->groupByRaw('DATE(b.pickup_at)')->orderBy('date')->get();
+        $bookingStatuses = $scheduled->selectRaw('b.status as name, COUNT(*) as total')->groupBy('b.status')->orderByDesc('total')->get();
         $rentals = $this->scope(DB::table('rental_tb as r'), 'r.pickup_branch_id', $branch);
         $returns = (clone $rentals)->join('booking_tb as b', 'b.ID', '=', 'r.booking_id')->where('r.status', 'Active');
         $todayReturns = (clone $returns)->whereBetween('b.expected_return_at', [$now->startOfDay()->format('Y-m-d H:i:s'), $now->endOfDay()->format('Y-m-d H:i:s')])->count();
@@ -97,6 +104,6 @@ class DashboardAnalyticsService
         $days = (int) CarbonImmutable::parse($f['from'])->diffInDays(CarbonImmutable::parse($f['to'])) + 1;
         $previous = $this->finance([...$f, 'from' => $previousEnd->subDays($days - 1)->toDateString(), 'to' => $previousEnd->toDateString()]);
 
-        return ['today_bookings' => (clone $bookings)->where('b.status', 'Confirmed')->whereDate('b.pickup_at', $now->toDateString())->count(), 'today_returns' => $todayReturns, 'pending_reviews' => (clone $assessment)->where('a.status', 'Pending Review')->count(), 'inspection_vehicles' => $this->scope(DB::table('vehicle_tb')->where('status','Inspection Required'), 'branch_id', $branch)->count(), 'pickups' => $pickups, 'returns' => $upcoming, 'booking_trend' => $trend, 'top_vehicles' => $top, 'rental_status' => $status, 'activity' => $activities, 'previous' => ['from' => $previousEnd->subDays($days - 1)->toDateString(), 'to' => $previousEnd->toDateString(), 'revenue' => $previous['period']['Recognized Revenue'], 'cash' => $previous['period']['Rental Cash Received']]];
+        return ['today_bookings' => (clone $bookings)->where('b.status', 'Confirmed')->whereDate('b.pickup_at', $now->toDateString())->count(), 'today_returns' => $todayReturns, 'pending_reviews' => (clone $assessment)->where('a.status', 'Pending Review')->count(), 'inspection_vehicles' => $this->scope(DB::table('vehicle_tb')->where('status','Inspection Required'), 'branch_id', $branch)->count(), 'pickups' => $pickups, 'returns' => $upcoming, 'booking_trend' => $trend, 'booking_status' => $bookingStatuses, 'top_vehicles' => $top, 'rental_status' => $status, 'activity' => $activities, 'previous' => ['from' => $previousEnd->subDays($days - 1)->toDateString(), 'to' => $previousEnd->toDateString(), 'revenue' => $previous['period']['Recognized Revenue'], 'cash' => $previous['period']['Rental Cash Received']]];
     }
 }

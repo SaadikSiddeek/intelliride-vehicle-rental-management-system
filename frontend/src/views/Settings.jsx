@@ -1,5 +1,7 @@
 import { useState } from "react";
+import FloatingToolsSettings from "@/components/floating/FloatingToolsSettings";
 import {
+  Calculator,
   Check,
   RotateCcw,
   Monitor,
@@ -34,6 +36,7 @@ const menus = [
   ["appearance", "Appearance", Palette],
   ["navigation", "Navigation", PanelLeft],
   ["display", "Display & motion", SlidersHorizontal],
+  ["floating", "Floating Tools", Calculator],
 ];
 const Field = ({ label, hint, children }) => (
   <div className="setting-field">
@@ -125,6 +128,7 @@ export default function Settings() {
           </div>
         </aside>
         <div className="settings-panels">
+          {section === "floating" && <FloatingToolsSettings />}
           {section === "appearance" && (
             <>
               <div className="settings-heading">

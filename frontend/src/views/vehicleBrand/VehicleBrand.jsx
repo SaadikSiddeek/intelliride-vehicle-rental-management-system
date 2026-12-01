@@ -4,7 +4,7 @@ import PermissionGate from "@/components/PermissionGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Plus, TriangleAlert, ImagePlus, Trash2, Undo2 } from "lucide-react";
-import { TabulatorFull as Tabulator } from "tabulator-tables";
+import Tabulator from "@/lib/workspace-table";
 
 import TableSearch from "@/components/TableSearch";
 import { matchesTableRecord } from "@/lib/table-filter.mjs";

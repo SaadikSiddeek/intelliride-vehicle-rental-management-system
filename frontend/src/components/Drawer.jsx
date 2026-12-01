@@ -1,3 +1,4 @@
+import PageHelp from "./PageHelp";
 import { X, Save, LoaderCircle } from "lucide-react";
 import {
   Drawer,
@@ -28,7 +29,7 @@ export default function CustomDrawer({
         <DrawerHeader className="form-drawer-header">
           <div>
             <p className="eyebrow">WORKSPACE / RECORD DETAILS</p>
-            <DrawerTitle className="text-xl font-semibold">{title}</DrawerTitle>
+            <div className="page-title-with-help"><DrawerTitle className="text-xl font-semibold">{title}</DrawerTitle><PageHelp formTitle={title} /></div>
             <DrawerDescription>{description}</DrawerDescription>
           </div>
           <DrawerClose

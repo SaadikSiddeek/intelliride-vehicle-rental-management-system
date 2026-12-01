@@ -1,0 +1,56 @@
+.message-workspace {
+  display: grid;
+  grid-template-columns: minmax(230px, 31%) minmax(0, 1fr);
+  height: clamp(420px, 68dvh, 780px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.message-sidebar, .message-conversation { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.message-sidebar { border-right: 1px solid var(--border); padding: 14px; gap: 12px; }
+.message-sidebar-heading, .message-conversation-head, .message-pagination, .message-notice { display: flex; align-items: center; gap: 10px; }
+.message-sidebar-heading, .message-pagination { justify-content: space-between; }
+.message-sidebar-heading h2, .message-conversation-head h2 { font-weight: 650; font-size: 15px; margin: 0; }
+.message-conversation-head { padding: 12px 18px; min-height: 60px; border-bottom: 1px solid var(--border); }
+.message-conversation-head p, .message-thread-meta, .message-thread-copy small { color: var(--muted-foreground); font-size: 11px; }
+.message-conversation-list, .message-history { min-height: 0; flex: 1; overflow: auto; }
+.message-conversation-list > p { padding: 8px; font-size: 13px; }
+.message-conversation-list > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 9px;
+  border-radius: 9px;
+  text-align: left;
+}
+.message-conversation-list > button:hover, .message-conversation-list > button[aria-current] { background: var(--muted); }
+.message-avatar { border-radius: 50%; display: grid; place-items: center; width: 32px; height: 32px; color: var(--primary); background: var(--info-soft); font-size: 11px; font-weight: 700; }
+.message-thread-copy, .message-thread-meta { display: flex; flex-direction: column; gap: 2px; }
+.message-thread-meta { align-items: end; }
+.message-thread-copy > span, .message-thread-copy > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-thread-copy > span { color: var(--muted-foreground); font-size: 12px; }
+.message-count { display: inline-grid; place-items: center; min-width: 18px; min-height: 18px; padding: 0 4px; border-radius: 20px; color: var(--primary-foreground); background: var(--primary); font-size: 10px; font-weight: 700; }
+.message-history { padding: 16px; }
+.message-history > button { display: block; margin: 0 auto 12px; }
+.message-date { text-align: center; font-size: 11px; color: var(--muted-foreground); margin: 12px 0; }
+.message-unread-divider { color: var(--primary); font-weight: 700; }
+.message-bubble { max-width: min(78%, 600px); width: fit-content; margin: 5px 0; border: 1px solid var(--border); background: var(--muted); border-radius: 11px 11px 11px 3px; padding: 8px 11px; font-size: 14px; overflow-wrap: anywhere; }
+.message-bubble.is-mine { margin-left: auto; background: var(--info-soft); border-radius: 11px 11px 3px 11px; }
+.message-bubble p { white-space: pre-wrap; }
+.message-bubble time { display: block; text-align: right; color: var(--muted-foreground); font-size: 10px; margin-top: 3px; }
+.message-composer { display: flex; align-items: end; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+.message-composer textarea { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--background); resize: vertical; max-height: 120px; }
+.message-notice { padding: 8px 12px; font-size: 12px; color: var(--muted-foreground); flex-wrap: wrap; }
+.message-notice button { color: var(--primary); text-decoration: underline; }
+.message-empty { display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--muted-foreground); padding: 15px; }
+.message-contact-list { display: flex; flex-direction: column; align-items: stretch; max-height: 40dvh; overflow: auto; }
+.message-contact-list button { justify-content: space-between; }
+.message-conversation .message-back { display: none; }
+@media (max-width: 700px) {
+  .message-workspace { grid-template-columns: 1fr; }
+  .message-workspace.has-conversation .message-sidebar, .message-workspace:not(.has-conversation) .message-empty { display: none; }
+  .message-conversation .message-back { display: inline-flex; }
+  .app-shell:has(.floating-tool-launcher) .message-composer { padding-inline-end: 62px; }
+}

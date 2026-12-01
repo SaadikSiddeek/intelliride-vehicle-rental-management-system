@@ -1,0 +1,10 @@
+.page-title-with-help { display: flex; align-items: center; gap: 8px; }
+.page-help-trigger { color: var(--muted-foreground); flex: none; animation: page-help-appear .75s ease-out 1; }
+.page-help-trigger:hover { color: var(--primary); }
+.page-help-backdrop { z-index: 73; }
+.page-help-dialog.search-dialog { z-index: 74; width: min(590px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.page-help-dialog h3 { margin: 14px 0 4px; font-size: 14px; font-weight: 700; }
+.page-help-dialog ol { list-style: decimal; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.page-help-dialog li { padding: 6px 4px; }
+@keyframes page-help-appear { 45% { color: var(--primary); background: var(--info-soft); } }
+@media (prefers-reduced-motion: reduce) { .page-help-trigger { animation: none; } }

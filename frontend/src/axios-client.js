@@ -23,7 +23,7 @@ axiosClient.interceptors.request.use((config) => {
 
 axiosClient.interceptors.response.use(
   (response) => {
-    if (response.config.responseType !== "blob" && response.data) response.data = normalizeIdentifiers(response.data);
+    if (response.config.responseType !== "blob" && response.data) response.data = normalizeIdentifiers(response.data, response.config.preserveIdentifierText);
     return response;
   },
   (error) => {
