@@ -123,6 +123,9 @@ return $existing->ID;
             }
             $id = DB::table('invoice_payment_tb')->insertGetId(['invoice_id' => $invoice->ID, 'request_id' => $data['request_id'], 'amount' => $data['amount'], 'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'paid_on' => $data['paid_on'], 'recorded_by' => $request->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()], 'ID');
             $service->syncBooking($invoice->ID);
+            $communications = app(\App\Services\CustomerCommunications::class);
+            $communications->afterCommit('payment_received', (int) $id);
+            $communications->afterCommit('invoice_paid', (int) $invoice->ID);
 
             return $id;
         }, 3);
@@ -156,7 +159,9 @@ return $existing->ID;
                 throw ValidationException::withMessages(['amount' => 'Refund requires a completed, settled invoice and cannot exceed the remaining held deposit.']);
             }
 
-            return DB::table('rental_deposit_tb')->insertGetId(['rental_id' => $rental->ID, 'invoice_id' => $invoice->ID, 'settlement_key' => $key, 'entry_type' => 'Refunded', 'amount' => $data['amount'], 'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'reason' => $data['reason'], 'recorded_by' => $request->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()], 'ID');
+            $refundId = DB::table('rental_deposit_tb')->insertGetId(['rental_id' => $rental->ID, 'invoice_id' => $invoice->ID, 'settlement_key' => $key, 'entry_type' => 'Refunded', 'amount' => $data['amount'], 'method' => $data['method'], 'reference' => $data['reference'] ?? null, 'reason' => $data['reason'], 'recorded_by' => $request->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()], 'ID');
+            app(\App\Services\CustomerCommunications::class)->afterCommit('refund_recorded', (int) $refundId);
+            return $refundId;
         }, 3);
 
         return response()->json(['status' => true, 'data' => ['ID' => $id], 'message' => 'Authorized deposit refund recorded.']);

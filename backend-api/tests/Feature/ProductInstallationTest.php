@@ -74,3 +74,67 @@ it('keeps existing public image paths and supports encrypted folder identifiers'
     $this->get('/api/registered-vehicle-images/'.$path)->assertOk();
     $this->get('/api/registered-vehicle-images/vehicle_'.Helpers::encryptVal(1).'/'.basename($path))->assertOk();
 });
+
+it('stores and serves vehicle uploads using the configured local filesystem', function () {
+    $configuration = config('filesystems.disks.registered_vehicles');
+    expect($configuration)->toBeArray()->and($configuration['driver'])->toBe('local')
+        ->and($configuration['root'])->toBe(storage_path('app/private/registered-vehicles'))
+        ->and($configuration['throw'])->toBeTrue();
+
+    $root = storage_path('framework/testing/registered-vehicles-'.\Illuminate\Support\Str::uuid());
+    config(['filesystems.disks.registered_vehicles.root' => $root]);
+    $disk = \Illuminate\Support\Facades\Storage::disk('registered_vehicles');
+    $headers = ['X-IntelliRide-Identifiers' => 'encrypted-v1'];
+    productOwner();
+    $brand = DB::table('vehicle_brand_tb')->insertGetId(['brand_name' => 'Image fixture'], 'ID');
+    $model = DB::table('vehicle_model_tb')->insertGetId(['brand_id' => $brand, 'fuel_type_id' => 1, 'transmission_type_id' => 1, 'model_name' => 'Image fixture'], 'ID');
+    $payload = [
+        'number_plate' => 'QA-IMAGE-NONE', 'category' => 1, 'brand' => $brand, 'model' => $model,
+        'fuel_type' => 1, 'transmission' => 1, 'daily_rental_rate' => '1000.00',
+        'vehicle_status' => 'Available', 'features' => '[]',
+    ];
+    $photo = fn ($name) => \Illuminate\Http\UploadedFile::fake()->image($name, 32, 32);
+
+    try {
+        $empty = $this->post('/api/save_vehicle', $payload, $headers)->assertCreated()->json('data.ID');
+        $this->postJson('/api/fetch_vehicle_data', ['upd_id' => $empty], $headers)->assertOk()->assertJsonCount(0, 'data.images');
+        expect($disk->allFiles())->toBe([]);
+
+        $one = $this->post('/api/save_vehicle', [...$payload, 'number_plate' => 'QA-IMAGE-ONE', 'images' => [$photo('one.png')]], $headers)->assertCreated()->json('data.ID');
+        $row = DB::table('vehicle_images_tb')->where('vehicle_id', Helpers::decryptVal($one))->first();
+        expect($row->path)->toStartWith('vehicle_'.Helpers::decryptVal($one).'/');
+        $disk->assertExists($row->path);
+
+        $multiple = [...$payload, 'number_plate' => 'QA-IMAGE-MULTI'];
+        $many = $this->post('/api/save_vehicle', [...$multiple, 'images' => [$photo('first.png'), $photo('second.jpg')]], $headers)->assertCreated()->json('data.ID');
+        $manyId = Helpers::decryptVal($many);
+        $oldPaths = DB::table('vehicle_images_tb')->where('vehicle_id', $manyId)->orderBy('ID')->pluck('path')->all();
+        expect($oldPaths)->toHaveCount(2);
+        $disk->assertExists($oldPaths);
+
+        $images = $this->postJson('/api/fetch_vehicle_data', ['upd_id' => $many], $headers)->assertOk()->assertJsonCount(2, 'data.images')->json('data.images');
+        foreach ($images as $index => $image) {
+            expect($image['url'])->toContain('/api/registered-vehicle-images/vehicle_ir1.');
+            $response = $this->get($image['url'])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+            expect(file_get_contents($response->baseResponse->getFile()->getPathname()))->toBe($disk->get($oldPaths[$index]));
+        }
+        $this->get('/api/registered-vehicle-images/'.$row->path)->assertOk();
+
+        $this->post('/api/save_vehicle', [...$multiple, 'upd_id' => $many, 'removed_image_ids' => [$images[0]['ID']], 'images' => [$photo('replacement.png')]], $headers)->assertOk();
+        $disk->assertMissing($oldPaths[0]);
+        $disk->assertExists([$oldPaths[1], $row->path]);
+        $this->get($images[0]['url'])->assertNotFound();
+        $updated = $this->postJson('/api/fetch_vehicle_data', ['upd_id' => $many], $headers)->assertOk()->assertJsonCount(2, 'data.images')->json('data.images');
+        $this->get($updated[1]['url'])->assertOk();
+        $this->post('/api/save_vehicle', [...$multiple, 'upd_id' => $many, 'removed_image_ids' => [Helpers::encryptVal($row->ID)]], $headers)->assertUnprocessable();
+        $disk->assertExists($row->path);
+
+        $this->post('/api/save_vehicle', [...$multiple, 'upd_id' => $many, 'removed_image_ids' => array_column($updated, 'ID')], $headers)->assertOk();
+        $this->postJson('/api/fetch_vehicle_data', ['upd_id' => $many], $headers)->assertOk()->assertJsonCount(0, 'data.images');
+        expect($disk->allFiles())->toBe([$row->path]);
+        expect(DB::table('vehicle_tb')->where('ID', $manyId)->exists())->toBeTrue();
+    } finally {
+        \Illuminate\Support\Facades\File::deleteDirectory($root);
+        \Illuminate\Support\Facades\Storage::forgetDisk('registered_vehicles');
+    }
+});

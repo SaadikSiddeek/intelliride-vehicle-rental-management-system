@@ -10,7 +10,7 @@ $accounts = Join-Path ([IO.Path]::GetTempPath()) "$schema-accounts.json"
 php tests/Manual/provision-browser-qa.php $schema $accounts
 $env:DB_DATABASE = $schema
 $env:DB_URL = '(null)'
-$env:SMS_USER_ID = '0'
+$env:SMS_ENABLED = 'false'
 php artisan serve --host=localhost --port=8001 --no-reload
 ```
 

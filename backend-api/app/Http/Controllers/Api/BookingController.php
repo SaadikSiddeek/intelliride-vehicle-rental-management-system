@@ -9,8 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use App\Services\SmsService;
 
 class BookingController extends Controller
@@ -143,6 +141,7 @@ class BookingController extends Controller
 
     private function sendConfirmationSmsAfterCommit(int $bookingId): void
     {
+        app(\App\Services\CustomerCommunications::class)->afterCommit('booking_confirmed', $bookingId);
         $sms = app(SmsService::class);
         $context = ['booking_id' => $bookingId, 'event' => 'booking_confirmation'];
 
@@ -157,7 +156,6 @@ class BookingController extends Controller
                 ->where('b.status', 'Confirmed')
                 ->first([
                     'c.full_name',
-                    'c.mobile as customer_phone',
                     'v.vehicle_number',
                     'brand.brand_name',
                     'model.model_name',
@@ -188,7 +186,7 @@ class BookingController extends Controller
                 $message .= "\nPickup location: {$booking->branch_name}";
             }
 
-            $sms->send($booking->customer_phone, $message, $context);
+            $sms->sendForEvent($message, $context);
         }, $context);
     }
 
@@ -318,7 +316,7 @@ class BookingController extends Controller
                 $id = DB::table('booking_tb')->insertGetId($row, 'ID');
             }
             if ($advance > 0) {
-                DB::table('booking_payment_tb')->insert([
+                $paymentId = DB::table('booking_payment_tb')->insertGetId([
                     'booking_id' => $id,
                     'amount' => BookingService::money($advance),
                     'method' => $data['payment_method'],
@@ -327,7 +325,8 @@ class BookingController extends Controller
                     'recorded_by' => $request->user()->getAuthIdentifier(),
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]);
+                ], 'ID');
+                app(\App\Services\CustomerCommunications::class)->afterCommit('advance_received', $paymentId);
             }
 
             if ($row['status'] === 'Confirmed') {
@@ -520,6 +519,9 @@ class BookingController extends Controller
                 'updated_by' => $request->user()->getAuthIdentifier(),
                 'updated_at' => now(),
             ]);
+            if ($data['status'] === 'Cancelled') {
+                app(\App\Services\CustomerCommunications::class)->afterCommit('booking_cancelled', (int) $booking->ID);
+            }
         }, 3);
 
         return response()->json([

@@ -1,6 +1,8 @@
 <?php
 // Creates and retains an isolated synthetic MySQL schema; never changes live records.
-$root=dirname(__DIR__,2);require $root.'/vendor/autoload.php';$app=require $root.'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();$kernel=$app->make(Illuminate\Contracts\Http\Kernel::class);
+$root=dirname(__DIR__,2);require $root.'/vendor/autoload.php';$app=require $root.'/bootstrap/app.php';$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['services.smslenz.enabled' => false]);
+$kernel=$app->make(Illuminate\Contracts\Http\Kernel::class);
 use Illuminate\Http\Request;use Illuminate\Support\Facades\DB;use Illuminate\Support\Facades\Hash;
 function returnApi($kernel,$route,$data,$token=null){app('auth')->forgetGuards();$h=['CONTENT_TYPE'=>'application/json','HTTP_ACCEPT'=>'application/json'];if($token)$h['HTTP_AUTHORIZATION']='Bearer '.$token;$r=Request::create('/api/'.$route,'POST',[],[],[],$h,json_encode($data));$response=$kernel->handle($r);$result=['code'=>$response->getStatusCode(),'body'=>json_decode($response->getContent(),true)];$kernel->terminate($r,$response);return $result;}
 function selectScratch(string $name):void{if(!preg_match('/^intelliride_codex_returns_\d{8}_[a-f0-9]{8}$/D',$name))throw new RuntimeException('Invalid scratch database name.');config(['database.connections.mysql.database'=>$name,'customer_access.users'=>['701']]);DB::purge('mysql');}

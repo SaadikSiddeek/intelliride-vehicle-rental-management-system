@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-install pdo_mysql mbstring bcmath zip gd intl opcache \
     && rm -rf /var/lib/apt/lists/*
 
+RUN printf 'upload_max_filesize=2M\npost_max_size=24M\nmemory_limit=256M\n' > /usr/local/etc/php/conf.d/intelliride-uploads.ini
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html

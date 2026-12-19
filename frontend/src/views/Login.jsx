@@ -105,6 +105,7 @@ export default function Login() {
             required
           />
         </div>
+        <Link to="/forgot-password" className="text-sm text-primary hover:underline">Forgot password?</Link>
         <Button type="submit" disabled={loading} className="w-full h-11">
           {loading && <LoaderCircle className="animate-spin" />}
           {loading ? "Signing in..." : "Sign in to workspace"}

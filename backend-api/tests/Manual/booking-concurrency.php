@@ -8,6 +8,8 @@ require $root.'/vendor/autoload.php';
 $app = require $root.'/bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['services.smslenz.enabled' => false]);
+
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

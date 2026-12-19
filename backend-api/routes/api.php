@@ -27,6 +27,26 @@ use App\Http\Controllers\Api\RentalPackageController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/password/request', [\App\Http\Controllers\Api\PasswordResetController::class,'requestLink'])->middleware('throttle:5,1');
+Route::post('/password/reset', [\App\Http\Controllers\Api\PasswordResetController::class,'reset'])->middleware('throttle:5,1');
+
+Route::prefix('customer-verification')->middleware('throttle:30,1')->controller(\App\Http\Controllers\Api\CustomerCommunicationController::class)->group(function () {
+    Route::get('{token}', 'verify')->where('token','[a-f0-9]{64}');
+    Route::post('{token}/access', 'requestAccess')->where('token','[a-f0-9]{64}')->middleware('throttle:5,1');
+    Route::get('{token}/details', 'details')->where('token','[a-f0-9]{64}');
+    Route::get('{token}/documents/{id}', 'customerPdf')->where('token','[a-f0-9]{64}')->whereUuid('id');
+    Route::get('{token}/identity/{document}', 'identityDocument')->where('token','[a-f0-9]{64}')->whereNumber('document');
+});
+Route::prefix('customer-communications')->middleware(['auth:sanctum','active.account','throttle:60,1'])->controller(\App\Http\Controllers\Api\CustomerCommunicationController::class)->group(function () {
+    Route::get('/', 'adminIndex');
+    Route::post('generate', 'adminGenerate')->middleware('throttle:10,1');
+    Route::get('{id}/verification', 'adminVerification')->whereUuid('id');
+    Route::post('{id}/access', 'adminAccess')->whereUuid('id')->middleware('throttle:5,1');
+    Route::get('{id}/pdf', 'adminPdf')->whereUuid('id');
+    Route::post('{id}/revoke', 'revoke')->whereUuid('id')->middleware('throttle:10,1');
+    Route::post('{id}/retry', 'retry')->whereUuid('id')->middleware('throttle:10,1');
+});
+
 Route::get('/public/ai-health', [\App\Http\Controllers\Api\PublicHelpController::class, 'aiHealth'])->middleware('throttle:30,1,public-ai-health');
 Route::get('/public/product', [\App\Http\Controllers\Api\PublicHelpController::class, 'product'])->middleware('throttle:30,1,public-product');
 Route::post('/public/chat', [\App\Http\Controllers\Api\PublicHelpController::class, 'chat'])->middleware('throttle:10,1,public-chat');

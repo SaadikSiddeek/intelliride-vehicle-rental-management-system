@@ -1,4 +1,5 @@
 export const pagePermissions = {
+  "/customer-communications": "bookings.view",
   "/dashboard": "dashboard.view", "/company-settings": "company_settings.view", "/my-profile": "profile.view",
   "/user-management/manage": "users.view", "/role-management/manage": "roles.manage", "/permission-management/manage": "permissions.assign",
   "/staff-management/manage": "staff.view", "/branch-management/manage": "branches.view", "/department-management/manage": "departments.view", "/designation-management/manage": "designations.view",
@@ -27,6 +28,7 @@ export function canVisit(user, path) {
     return !pagePermissions[pathname] || hasPermission(user, pagePermissions[pathname]);
   }
   if (pathname === "/settings") return true;
+  if (pathname === "/customer-communications") return ["super_admin", "admin"].includes(user?.user_type) && ["bookings.view", "invoices.view", "customers.view"].every(code => hasPermission(user, code));
   if (pathname.startsWith("/reports/")) {
     const financial = ["financial", "outstanding_invoices", "daily_transactions", "deposit_history"].includes(pathname.split("/").pop());
     return hasPermission(user, "reports.view") && (!financial || hasPermission(user, "reports.finance"));

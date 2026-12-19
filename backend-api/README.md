@@ -7,6 +7,29 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## IntelliRide vehicle photo storage
+
+The registered vehicle disk uses local storage under storage/app/private/registered-vehicles by default. The database stores relative vehicle folder and UUID filenames; the existing API image route serves those files. No public storage symlink is required.
+
+For container deployments, mount writable persistent storage and set REGISTERED_VEHICLES_ROOT to the absolute mounted photo directory if it differs from the default. Keep the existing vehicle folders and their filenames when moving an installation. Back up the photo directory with the database and rebuild the Laravel configuration cache after changing the setting.
+
+Allow requests large enough for ten 2 MiB images plus multipart form overhead (for example, PHP post_max_size=24M and upload_max_filesize=2M). Check the reverse proxy limit as well. The backend Docker image configures these PHP limits. For local development with the PHP built-in server, run from backend-api:
+
+    cd public
+    php -d post_max_size=24M -d upload_max_filesize=2M -S localhost:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+
+## IntelliRide SMS delivery
+
+Production can enable SMS by setting SMS_ENABLED=true and supplying the existing SMSLenz credentials and endpoint. The default is enabled only when APP_ENV=production; the example environment explicitly disables it for local setup. Leave SMS_ENABLED=false for development, automated tests and test servers.
+
+Apply the additive SMS delivery migration before enabling the provider. The sms_delivery_attempts_tb table stores one attempted send per booking-confirmation or rental-handover event. A transport timeout, ambiguous response or interrupted process is retained for review and must never trigger an automatic resend. The table contains record identifiers, timestamps and outcome codes, without contact digits or message contents.
+
+Tests must use an isolated database and mock HTTP transport. The Laravel SMS regression suite uses sms.invalid and prevents unmatched requests. Manual browser QA must set SMS_ENABLED=false.
+
+## Customer communications
+
+See [customer communications setup and security](docs/customer-communications.md) for document generation, email configuration, verification, queue and scheduler deployment.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

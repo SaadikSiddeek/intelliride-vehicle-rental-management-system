@@ -4,6 +4,9 @@ import Landing from "./views/Landing";
 const AIAgent = lazy(() => import("./views/ai/AIAgent"));
 const AIChatbot = lazy(() => import("./views/ai/AIChatbot"));
 const Notifications = lazy(() => import("./views/NotificationsPage"));
+const CustomerVerification = lazy(() => import("./views/CustomerVerification"));
+const PasswordRecovery = lazy(() => import("./views/PasswordRecovery"));
+const CustomerCommunications = lazy(() => import("./views/CustomerCommunications"));
 const Messages = lazy(() => import("./views/messages/Messages"));
 const Settings = lazy(() => import("./views/Settings"));
 import { createBrowserRouter } from "react-router-dom";
@@ -49,6 +52,9 @@ const RentalPackage = lazy(() => import("./views/rentalPackage/RentalPackage"));
 
 const router = createBrowserRouter([
   { path: "/", element: <Landing /> },
+  { path: "/verify/:token", element: <CustomerVerification /> },
+  { path: "/forgot-password", element: <PasswordRecovery /> },
+  { path: "/reset-password", element: <PasswordRecovery /> },
 
   // DEFAULT LAYOUT ROUTES
   {
@@ -59,6 +65,7 @@ const router = createBrowserRouter([
       { path: "/ai/agent", element: <AIAgent /> },
       { path: "/ai/chatbot", element: <AIChatbot /> },
       { path: "/notifications", element: <Notifications /> },
+      { path: "/customer-communications", element: <CustomerCommunications /> },
       { path: "/messages", element: <Messages /> },
       { path: "/settings", element: <Settings /> },
       { path: "/company-settings", element: <CompanySettings /> },

@@ -33,6 +33,7 @@ export const navigation = [
     items: [
       { label: "Customers", to: "/customer-management/manage", icon: ContactRound },
       { label: "Bookings", to: "/booking-management/manage", icon: CalendarDays },
+      { label: "Customer communications", to: "/customer-communications", icon: MessageSquare, adminOnly: true },
       { label: "Active Rentals", to: "/active-rental-management/manage", icon: CarFront },
       { label: "Returns", to: "/return-management/manage", icon: CalendarDays },
     ],

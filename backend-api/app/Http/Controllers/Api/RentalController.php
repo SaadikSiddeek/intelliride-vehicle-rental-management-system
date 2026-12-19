@@ -208,6 +208,7 @@ class RentalController extends Controller
                 DB::table('booking_tb')->where('ID', $booking->ID)->update(['status' => 'Converted to Rental', 'updated_by' => $user->getAuthIdentifier(), 'updated_at' => now()]);
                 DB::table('vehicle_tb')->where('ID', $vehicle->ID)->update(['status' => 'Rented', 'mileage' => $data['starting_odometer'], 'updated_at' => now()]);
 
+                app(\App\Services\CustomerCommunications::class)->afterCommit('rental_activated', (int) $id);
                 $sms = app(SmsService::class);
                 $context = [
                     'rental_id' => (int) $id,
@@ -236,7 +237,7 @@ class RentalController extends Controller
                         . "Odometer at pickup: {$odometer} km\n"
                         . "Return due: {$returnTime}";
 
-                    $sms->send($snapshot['customer']['phone'], $message, $context);
+                    $sms->sendForEvent($message, $context);
                 }, $context);
 
                 return $id;

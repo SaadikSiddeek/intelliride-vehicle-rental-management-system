@@ -29,6 +29,7 @@ return [
     */
 
     'disks' => [
+        'customer_communications' => ['driver'=>'local','root'=>storage_path('app/private/customer-communications'),'visibility'=>'private','throw'=>true],
         'business_assets' => ['driver'=>'local','root'=>storage_path('app/private/business-assets'),'throw'=>true],
         'fleet_documents' => ['driver' => 'local', 'root' => storage_path('app/private/fleet-documents'), 'visibility' => 'private', 'throw' => true],
         'rental_documents' => [
@@ -70,6 +71,13 @@ return [
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
             'report' => false,
+        ],
+
+        'registered_vehicles' => [
+            'driver' => 'local',
+            'root' => env('REGISTERED_VEHICLES_ROOT', storage_path('app/private/registered-vehicles')),
+            'visibility' => 'private',
+            'throw' => true,
         ],
 
         'vehicle_brands' => [

@@ -197,6 +197,9 @@ class ReturnController extends Controller
             DB::table('vehicle_tb')->where('ID', $vehicle->ID)->update(['status' => $nextStatus, 'mileage' => $assessment->ending_odometer, 'updated_at' => now()]);
 
             app(FinanceService::class)->syncBooking($invoice);
+            $communications = app(\App\Services\CustomerCommunications::class);
+            $communications->afterCommit('rental_completed', (int) $invoice);
+            $communications->afterCommit('invoice_paid', (int) $invoice);
 
             return $invoice;
         }, 3);
