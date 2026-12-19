@@ -8,4 +8,4 @@ RUN uv sync --frozen --no-dev
 COPY app.py ./app.py
 COPY ir_chatbot ./ir_chatbot
 COPY ir_agent ./ir_agent
-CMD ["sh", "-c", "exec .venv/bin/uvicorn app:app --host :: --port ${PORT:?PORT is required}"]
+CMD ["sh", "-c", "exec .venv/bin/uvicorn app:app --host 0.0.0.0 --port ${PORT:?PORT is required}"]

@@ -15,10 +15,11 @@ export default function useConversation({scope="internal",enabled=true}={}) {
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
+    healthRequest.current = controller;
     checkAssistant(controller.signal, scope)
-      .then((data) =>
-        setStatus(data.available ? "Service ready" : "Provider not configured"),
-      )
+      .then((data) => {
+        if (!controller.signal.aborted) setStatus(data.available ? "Service ready" : "Provider not configured");
+      })
       .catch(() => {
         if (!controller.signal.aborted) setStatus("Service unavailable");
       });
@@ -84,6 +85,10 @@ export default function useConversation({scope="internal",enabled=true}={}) {
     setDraft("");
     setNotice("");
     setBusy(true);
+    if (scope === "public") {
+      healthRequest.current?.abort();
+      setStatus("Waiting for response");
+    }
     follow.current = true;
     const controller = new AbortController();
     request.current = controller;

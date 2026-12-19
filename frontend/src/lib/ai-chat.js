@@ -19,5 +19,6 @@ export function chatError(error) {
   if (error.response?.status === 422) return "The conversation is too long or invalid. Shorten the message or start a new chat.";
   if (error.response?.status === 401) return "Your session expired. Please sign in again.";
   if (error.response?.status === 403) return "Your account cannot access the assistant.";
-  return "The assistant could not respond. Check the AI service, then retry.";
+  if (["ECONNABORTED", "ETIMEDOUT"].includes(error.code) || error.response?.status === 504) return "The assistant took too long to respond. Please retry.";
+  return "The assistant could not respond right now. Please retry in a moment.";
 }
