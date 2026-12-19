@@ -109,7 +109,7 @@ class BookingController extends Controller
                 return ['id' => $vehicle->id, 'text' => $name ? $name . ' — ' . $vehicle->vehicle_number : $vehicle->vehicle_number];
             });
 
-        return response()->json(['success' => true, 'data' => $options, 'total'=>$total]);
+        return response()->json(['success' => true, 'data' => $options, 'total' => $total]);
     }
 
     public function packageFilter(Request $request)
@@ -197,7 +197,7 @@ class BookingController extends Controller
         $this->checkAgentPickup($data);
         $service->assertAvailable($data);
         if (DB::table('vehicle_tb')->where('ID', $data['vehicle_id'])->value('status') !== 'Available') {
-            throw ValidationException::withMessages(['vehicle_id'=>'This vehicle is no longer available. Choose another vehicle.']);
+            throw ValidationException::withMessages(['vehicle_id' => 'This vehicle is no longer available. Choose another vehicle.']);
         }
         return $service->quote($data, $request->user());
     }
@@ -205,10 +205,10 @@ class BookingController extends Controller
     private function checkAgentPickup(array $data): void
     {
         if ($data['pickup_at'] < now(config('rental.timezone'))->format('Y-m-d\TH:i')) {
-            throw ValidationException::withMessages(['pickup_at'=>'Choose a pickup time that has not passed.']);
+            throw ValidationException::withMessages(['pickup_at' => 'Choose a pickup time that has not passed.']);
         }
         if ((int) $data['pickup_branch_id'] !== (int) app(\App\Services\InstallationBranch::class)->current()->ID) {
-            throw ValidationException::withMessages(['pickup_branch_id'=>'The booking location changed. Open a new preview.']);
+            throw ValidationException::withMessages(['pickup_branch_id' => 'The booking location changed. Open a new preview.']);
         }
     }
 
@@ -260,8 +260,8 @@ class BookingController extends Controller
                 $service->assertAvailable($data);
             }
             $quote = $service->quote($data, $request->user(), $package);
-            if ($agentQuote !== null && array_diff_key($quote, ['quoted_at'=>true]) != $agentQuote) {
-                throw ValidationException::withMessages(['package_id'=>'The rental price changed. Edit the details and review the new quote.']);
+            if ($agentQuote !== null && array_diff_key($quote, ['quoted_at' => true]) != $agentQuote) {
+                throw ValidationException::withMessages(['package_id' => 'The rental price changed. Edit the details and review the new quote.']);
             }
             $advance = BookingService::cents($data['advance_amount'] ?? '0');
             if ($existing && $advance > 0) {

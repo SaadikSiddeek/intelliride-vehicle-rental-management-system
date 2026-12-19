@@ -46,7 +46,8 @@ class BusinessProfileController extends Controller
                 $row = DB::table('business_profile_tb')->where('ID', 1)->lockForUpdate()->first();
                 if (! $row || (int) $row->revision !== (int) $data['revision']) {
                     throw ValidationException::withMessages(['revision' => 'Settings changed. Reload before saving.']);
-                }$profile = collect($data)->except(['revision', 'logo', 'reset_logo', 'grace_minutes', 'daily_hourly_basis_points', 'weekly_monthly_hourly_rate', 'weekly_monthly_24h_cap', 'fuel_price_per_litre', 'fuel_service_charge'])->all();
+                }
+                $profile = collect($data)->except(['revision', 'logo', 'reset_logo', 'grace_minutes', 'daily_hourly_basis_points', 'weekly_monthly_hourly_rate', 'weekly_monthly_24h_cap', 'fuel_price_per_litre', 'fuel_service_charge'])->all();
                 $profile['return_policy'] = array_replace(config('rental.return_policy'), collect($data)->only(['grace_minutes', 'daily_hourly_basis_points', 'weekly_monthly_hourly_rate', 'weekly_monthly_24h_cap', 'fuel_price_per_litre', 'fuel_service_charge'])->all());
                 $logo = $new ?? ($r->boolean('reset_logo') ? null : $row->logo_path);
                 DB::table('business_profile_audit_tb')->insert(['revision' => $row->revision, 'snapshot' => json_encode(['profile' => json_decode($row->profile, true), 'logo_path' => $row->logo_path]), 'recorded_by' => $r->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()]);
@@ -55,7 +56,8 @@ class BusinessProfileController extends Controller
         } catch (\Throwable $e) {
             if ($new) {
                 Storage::disk('business_assets')->delete($new);
-            }throw $e;
+            }
+            throw $e;
         }
 
         // Immutable logo files are retained for historical documents/audit.

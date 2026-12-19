@@ -17,7 +17,7 @@ class PermissionController extends Controller
         abort_unless($r->user()->user_type === 'super_admin', 403);
         $employee = (string) $r->user()->emp_id;
         $adminReady = \App\Models\User::query()->where('user_type', 'admin')->where('status', true)->select('ID')
-            ->lazyById(100, 'ID')->contains(fn ($user) => (bool) $p->effective($user));
+            ->lazyById(100, 'ID')->contains(fn($user) => (bool) $p->effective($user));
         return response()->json(['status' => true, 'data' => [
             ['label' => 'Review company profile', 'complete' => DB::table('business_profile_tb')->whereNotNull('updated_by')->exists(), 'path' => '/company-settings'],
             ['label' => 'Complete the installation branch', 'complete' => DB::table('branch_tb')->where('status', true)->exists() && ! DB::table('branch_tb')->where('branch_code', 'SETUP')->exists(), 'path' => '/branch-management/manage'],

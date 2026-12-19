@@ -31,9 +31,9 @@ class ReturnController extends Controller
         if (isset($f['id'])) {
             $query->where('ID', $f['id']);
         }
-        $rows = $query->orderByDesc('ID')->get()->map(fn ($r) => ['id' => $r->ID, 'text' => \App\Services\CodeGenerator::reference('rental', $r->ID).' — '.$r->rental_snapshot['customer']['name'].' — '.$r->rental_snapshot['vehicle']['number']]);
+        $rows = $query->orderByDesc('ID')->get()->map(fn($r) => ['id' => $r->ID, 'text' => \App\Services\CodeGenerator::reference('rental', $r->ID) . ' — ' . $r->rental_snapshot['customer']['name'] . ' — ' . $r->rental_snapshot['vehicle']['number']]);
         if (! empty($f['q'])) {
-            $rows = $rows->filter(fn ($r) => str_contains(mb_strtolower($r['text']), mb_strtolower($f['q'])))->values();
+            $rows = $rows->filter(fn($r) => str_contains(mb_strtolower($r['text']), mb_strtolower($f['q'])))->values();
         }
 
         return response()->json(['success' => true, 'data' => $rows->take(20)]);
@@ -43,11 +43,23 @@ class ReturnController extends Controller
     {
         $this->authorizeStaff($request);
         $money = ['required', 'numeric', 'regex:/^\d{1,10}(\.\d{1,2})?$/'];
-        $data = $request->validate(['rental_id' => ['required', 'integer', 'min:1'], 'revision' => ['nullable', 'integer', 'min:1'],
-            'actual_return_at' => ['required', 'date_format:Y-m-d\TH:i'], 'ending_odometer' => ['required', 'integer', 'between:0,1000000000'], 'return_fuel_litres' => ['required', 'numeric', 'between:0,99999.999', 'decimal:0,3'],
-            'condition_notes' => ['required', 'string', 'max:4000'], 'new_damage' => ['nullable', 'string', 'max:4000'], 'damage_estimate' => $money, 'damage_charge' => $money, 'damage_reason' => ['nullable', 'string', 'max:2000'],
-            'vehicle_after_return' => ['required', Rule::in(['Inspection Required', 'Cleaning', 'Maintenance', 'Out of Service', 'Available'])], 'apply_deposit' => ['required', 'boolean'],
-            'status' => ['required', Rule::in(['Draft Assessment', 'Pending Review'])], 'photos' => ['sometimes', 'array', 'max:10'], 'photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
+        $data = $request->validate([
+            'rental_id' => ['required', 'integer', 'min:1'],
+            'revision' => ['nullable', 'integer', 'min:1'],
+            'actual_return_at' => ['required', 'date_format:Y-m-d\TH:i'],
+            'ending_odometer' => ['required', 'integer', 'between:0,1000000000'],
+            'return_fuel_litres' => ['required', 'numeric', 'between:0,99999.999', 'decimal:0,3'],
+            'condition_notes' => ['required', 'string', 'max:4000'],
+            'new_damage' => ['nullable', 'string', 'max:4000'],
+            'damage_estimate' => $money,
+            'damage_charge' => $money,
+            'damage_reason' => ['nullable', 'string', 'max:2000'],
+            'vehicle_after_return' => ['required', Rule::in(['Inspection Required', 'Cleaning', 'Maintenance', 'Out of Service', 'Available'])],
+            'apply_deposit' => ['required', 'boolean'],
+            'status' => ['required', Rule::in(['Draft Assessment', 'Pending Review'])],
+            'photos' => ['sometimes', 'array', 'max:10'],
+            'photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']
+        ]);
         $paths = [];
         try {
             $id = DB::transaction(function () use ($request, $data, $service, &$paths) {
@@ -60,8 +72,8 @@ class ReturnController extends Controller
                     throw ValidationException::withMessages(['revision' => 'This assessment changed. Reload it before saving.']);
                 }
                 $row = $data;
-                unset($row['revision'],$row['photos']);
-                $row['actual_return_at'] = str_replace('T', ' ', $data['actual_return_at']).':00';
+                unset($row['revision'], $row['photos']);
+                $row['actual_return_at'] = str_replace('T', ' ', $data['actual_return_at']) . ':00';
                 $row['revision'] = $existing ? $existing->revision + 1 : 1;
                 $row['updated_at'] = now();
                 if ($existing) {
@@ -72,14 +84,14 @@ class ReturnController extends Controller
                     $staff = ctype_digit((string) $user->emp_id) ? DB::table('staff_tb')->where('ID', $user->emp_id)->where('status', 1)->first() : null;
                     $row['received_by'] = $user->getAuthIdentifier();
                     $row['receiving_staff_id'] = $staff?->ID;
-                    $row['receiving_staff_name'] = $staff ? trim($staff->first_name.' '.$staff->last_name) : $user->username;
+                    $row['receiving_staff_name'] = $staff ? trim($staff->first_name . ' ' . $staff->last_name) : $user->username;
                     $row['created_at'] = now();
                     $id = DB::table('rental_return_tb')->insertGetId($row, 'ID');
                 }
                 $assessment = DB::table('rental_return_tb')->where('ID', $id)->first();
                 $quote = $service->calculate($rental, $assessment);
                 foreach ($request->file('photos', []) as $file) {
-                    $path = Storage::disk('rental_documents')->putFile('rental_'.$rental->ID.'/return', $file);
+                    $path = Storage::disk('rental_documents')->putFile('rental_' . $rental->ID . '/return', $file);
                     $paths[] = $path;
                     DB::table('rental_photo_tb')->insert(['rental_id' => $rental->ID, 'stage' => 'Return', 'path' => $path, 'uploaded_by' => $request->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()]);
                 }
@@ -94,7 +106,8 @@ class ReturnController extends Controller
                 } catch (Throwable $cleanup) {
                     report($cleanup);
                 }
-            }throw $error;
+            }
+            throw $error;
         }
 
         return response()->json(['status' => true, 'data' => ['ID' => $id], 'message' => 'Return assessment saved. Vehicle remains blocked until finalization.']);
@@ -171,17 +184,25 @@ class ReturnController extends Controller
                 if (! ($data['vehicle_release_approved'] ?? false) || ! in_array($vehicle->status, ['Rented', 'Available'], true)) {
                     throw ValidationException::withMessages(['vehicle_release_approved' => 'Inspect and explicitly approve release; existing operational restrictions must be resolved first.']);
                 }
-                if (DB::table('vehicle_unavailability_tb')->where('vehicle_id', $vehicle->ID)->where('ID', '!=', $rental->availability_block_id)->whereIn('status', ['Active', 'Scheduled'])->where('starts_at', '<=', now(config('rental.timezone'))->format('Y-m-d H:i:s'))->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now(config('rental.timezone'))->format('Y-m-d H:i:s')))->exists()) {
+                if (DB::table('vehicle_unavailability_tb')->where('vehicle_id', $vehicle->ID)->where('ID', '!=', $rental->availability_block_id)->whereIn('status', ['Active', 'Scheduled'])->where('starts_at', '<=', now(config('rental.timezone'))->format('Y-m-d H:i:s'))->where(fn($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now(config('rental.timezone'))->format('Y-m-d H:i:s')))->exists()) {
                     throw ValidationException::withMessages(['vehicle_release_approved' => 'An active maintenance block prevents vehicle release.']);
                 }
             }
             $pricing = $rental->pricing_snapshot;
             $actor = $request->user()->getAuthIdentifier();
-            $snapshot = ['company' => app(BusinessProfileService::class)->snapshot(), 'version' => 1, 'rental' => $rental->toArray(), 'return' => ['actual_return_at' => $assessment->actual_return_at, 'ending_odometer' => $assessment->ending_odometer, 'return_fuel_litres' => $assessment->return_fuel_litres, 'condition_notes' => $assessment->condition_notes, 'new_damage' => $assessment->new_damage, 'damage_reason' => $assessment->damage_reason, 'received_by' => $assessment->received_by, 'receiving_staff_name' => $assessment->receiving_staff_name],
-                'pricing' => $pricing, 'settlement' => $quote, 'reviewed_by' => $actor, 'review_notes' => $data['review_notes']];
+            $snapshot = [
+                'company' => app(BusinessProfileService::class)->snapshot(),
+                'version' => 1,
+                'rental' => $rental->toArray(),
+                'return' => ['actual_return_at' => $assessment->actual_return_at, 'ending_odometer' => $assessment->ending_odometer, 'return_fuel_litres' => $assessment->return_fuel_litres, 'condition_notes' => $assessment->condition_notes, 'new_damage' => $assessment->new_damage, 'damage_reason' => $assessment->damage_reason, 'received_by' => $assessment->received_by, 'receiving_staff_name' => $assessment->receiving_staff_name],
+                'pricing' => $pricing,
+                'settlement' => $quote,
+                'reviewed_by' => $actor,
+                'review_notes' => $data['review_notes']
+            ];
             $invoice = DB::table('invoice_tb')->insertGetId(['rental_id' => $rental->ID, 'booking_id' => $rental->booking_id, 'return_id' => $assessment->ID, 'issued_on' => now(config('rental.timezone'))->toDateString(), 'status' => 'Issued', 'subtotal' => BookingService::money(BookingService::cents($pricing['subtotal']) + BookingService::cents($quote['additional_charges'])), 'discount' => $pricing['discount'], 'tax' => BookingService::money(BookingService::cents($pricing['tax']) + BookingService::cents($quote['additional_tax'])), 'additional_charges' => $quote['additional_charges'], 'total' => $quote['total'], 'booking_advance_amount' => $quote['booking_advance_amount'], 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'issued_by' => $actor, 'created_at' => now(), 'updated_at' => now()], 'ID');
             if (BookingService::cents($quote['deposit_to_apply']) > 0) {
-                DB::table('rental_deposit_tb')->insert(['rental_id' => $rental->ID, 'invoice_id' => $invoice, 'settlement_key' => 'return:'.$assessment->ID.':apply', 'entry_type' => 'Applied', 'amount' => $quote['deposit_to_apply'], 'reason' => $data['review_notes'], 'recorded_by' => $actor, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('rental_deposit_tb')->insert(['rental_id' => $rental->ID, 'invoice_id' => $invoice, 'settlement_key' => 'return:' . $assessment->ID . ':apply', 'entry_type' => 'Applied', 'amount' => $quote['deposit_to_apply'], 'reason' => $data['review_notes'], 'recorded_by' => $actor, 'created_at' => now(), 'updated_at' => now()]);
             }
             DB::table('rental_return_tb')->where('ID', $assessment->ID)->update(['status' => 'Finalized', 'reviewed_by' => $actor, 'review_notes' => $data['review_notes'], 'finalized_at' => now(), 'final_snapshot' => json_encode($quote, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
             DB::table('rental_return_audit_tb')->insert(['return_id' => $assessment->ID, 'revision' => $assessment->revision, 'action' => 'Finalized', 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'recorded_by' => $actor, 'created_at' => now(), 'updated_at' => now()]);

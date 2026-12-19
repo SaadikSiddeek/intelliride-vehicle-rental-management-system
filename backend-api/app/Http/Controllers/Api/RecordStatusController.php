@@ -12,20 +12,31 @@ use Illuminate\Validation\Rule;
 class RecordStatusController extends Controller
 {
     public const RESOURCES = [
-        'branches' => ['branch_tb', 'branches.edit'], 'departments' => ['department_tb', 'departments.edit'],
-        'designations' => ['designation_tb', 'designations.edit'], 'staff' => ['staff_tb', 'staff.edit'],
-        'categories' => ['vehicle_category_tb', 'categories.edit'], 'brands' => ['vehicle_brand_tb', 'brands.edit'],
-        'models' => ['vehicle_model_tb', 'models.edit'], 'fuel_types' => ['fuel_type_tb', 'fuel_types.edit'],
-        'transmissions' => ['transmission_type_tb', 'transmissions.edit'], 'vehicle_features' => ['vehicle_feature_tb', 'vehicle_features.edit'],
-        'rental_packages' => ['rental_package_tb', 'rental_packages.edit'], 'customers' => ['customer_tb', 'customers.edit'],
-        'roles' => ['roles_tb', 'roles.manage'], 'users' => ['users_tb', 'users.deactivate'],
+        'branches' => ['branch_tb', 'branches.edit'],
+        'departments' => ['department_tb', 'departments.edit'],
+        'designations' => ['designation_tb', 'designations.edit'],
+        'staff' => ['staff_tb', 'staff.edit'],
+        'categories' => ['vehicle_category_tb', 'categories.edit'],
+        'brands' => ['vehicle_brand_tb', 'brands.edit'],
+        'models' => ['vehicle_model_tb', 'models.edit'],
+        'fuel_types' => ['fuel_type_tb', 'fuel_types.edit'],
+        'transmissions' => ['transmission_type_tb', 'transmissions.edit'],
+        'vehicle_features' => ['vehicle_feature_tb', 'vehicle_features.edit'],
+        'rental_packages' => ['rental_package_tb', 'rental_packages.edit'],
+        'customers' => ['customer_tb', 'customers.edit'],
+        'roles' => ['roles_tb', 'roles.manage'],
+        'users' => ['users_tb', 'users.deactivate'],
     ];
 
     public function update(Request $r, PermissionService $p)
     {
-        $f = $r->validate(['resource' => ['required', Rule::in(array_keys(self::RESOURCES))],
-            'id' => ['required', 'integer', 'min:1'], 'active' => ['required', 'boolean'],
-            'expected_status' => ['required', 'string', 'max:20'], 'reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $f = $r->validate([
+            'resource' => ['required', Rule::in(array_keys(self::RESOURCES))],
+            'id' => ['required', 'integer', 'min:1'],
+            'active' => ['required', 'boolean'],
+            'expected_status' => ['required', 'string', 'max:20'],
+            'reason' => ['required', 'string', 'min:5', 'max:500']
+        ]);
         [$table, $permission] = self::RESOURCES[$f['resource']];
         // No legacy fallback: quick changes use the activated, canonical RBAC policy.
         abort_unless($p->enabled() && $p->can($r->user(), $permission), 403, 'Status management permission is required.');
@@ -47,8 +58,14 @@ class RecordStatusController extends Controller
             if ($table === 'users_tb' && ! $f['active']) {
                 DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $row->ID)->delete();
             }
-            $p->audit($actor->ID, $table === 'users_tb' ? $row->ID : null, 'record_status_changed', $f['reason'],
-                ['resource' => $f['resource'], 'id' => $row->ID, 'status' => $row->status], ['status' => $next]);
+            $p->audit(
+                $actor->ID,
+                $table === 'users_tb' ? $row->ID : null,
+                'record_status_changed',
+                $f['reason'],
+                ['resource' => $f['resource'], 'id' => $row->ID, 'status' => $row->status],
+                ['status' => $next]
+            );
             return response()->json(['status' => true, 'message' => 'Status updated successfully.', 'data' => ['status' => $next]]);
         });
     }

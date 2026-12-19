@@ -24,10 +24,11 @@ class MyProfileController extends Controller
                 $user = DB::table('users_tb')->where('ID', $r->user()->getAuthIdentifier())->lockForUpdate()->firstOrFail();
                 DB::table('users_tb')->where('ID', $user->ID)->update(['profile_photo_path' => $path, 'updated_at' => now()]);
             });
-        } catch (\Throwable$e) {
+        } catch (\Throwable $e) {
             if ($path) {
                 Storage::disk('business_assets')->delete($path);
-            }throw $e;
+            }
+            throw $e;
         }
 
         // Retain old immutable images: no other account/reference can lose its asset.

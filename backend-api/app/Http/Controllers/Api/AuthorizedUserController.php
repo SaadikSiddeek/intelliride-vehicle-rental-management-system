@@ -60,7 +60,8 @@ class AuthorizedUserController extends Controller
                 'password' => [$existing ? 'nullable' : 'required', 'string', 'min:12', 'confirmed'],
                 'password_confirmation' => ['nullable', 'string'],
                 'user_type' => ['sometimes', Rule::in(['admin', 'user'])],
-                'status' => ['sometimes', 'boolean'], 'managed_by_user_id' => ['prohibited'],
+                'status' => ['sometimes', 'boolean'],
+                'managed_by_user_id' => ['prohibited'],
                 'reason' => ['required', 'string', 'max:500'],
             ], ['emp_id.unique' => 'This employee is already linked to another account.'])->validate();
             if ($actor->user_type !== 'super_admin') {
@@ -102,7 +103,7 @@ class AuthorizedUserController extends Controller
                 $data['created_at'] = now();
                 $id = DB::table('users_tb')->insertGetId($data, 'ID');
             }
-            $safe = static fn ($u) => $u ? array_intersect_key((array) $u, array_flip(['role_id', 'user_type', 'status', 'managed_by_user_id', 'emp_id'])) : [];
+            $safe = static fn($u) => $u ? array_intersect_key((array) $u, array_flip(['role_id', 'user_type', 'status', 'managed_by_user_id', 'emp_id'])) : [];
             $p->audit($actor->ID, $id, $existing ? 'user_updated' : 'user_created', $f['reason'], $safe($existing), $safe(DB::table('users_tb')->where('ID', $id)->first()));
             return response()->json(['status' => true, 'message' => $existing ? 'User updated successfully.' : 'User created successfully.', 'data' => ['ID' => $id]], $existing ? 200 : 201);
         });

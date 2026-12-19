@@ -298,7 +298,7 @@ class VehicleBrandController extends Controller
             if (!$committed && $newImagePath) {
                 $this->deleteImageSafely($newImagePath);
             }
-            return response()->json(['status'=>false, 'errors'=>['brand_name'=>['This vehicle brand already exists.']]], 422);
+            return response()->json(['status' => false, 'errors' => ['brand_name' => ['This vehicle brand already exists.']]], 422);
         } catch (ModelNotFoundException $th) {
             return response()->json([
                 'status' => false,

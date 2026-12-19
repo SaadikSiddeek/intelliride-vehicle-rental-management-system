@@ -24,7 +24,7 @@ class DashboardController extends Controller
             throw ValidationException::withMessages(['to' => 'Select an ordered date range of at most 367 days.']);
         }
         $branch = $f['branch_id'] ?? null;
-        $scope = fn ($q, $column) => $branch ? $q->where($column, $branch) : $q;
+        $scope = fn($q, $column) => $branch ? $q->where($column, $branch) : $q;
         $wall = $now->format('Y-m-d H:i:s');
         $active = $scope(DB::table('rental_tb as r')->where('r.status', 'Active'), 'r.pickup_branch_id');
         $activeBookings = $scope(DB::table('booking_tb')->where('status', 'Confirmed')->where('expected_return_at', '>', $wall), 'pickup_branch_id');
@@ -32,8 +32,8 @@ class DashboardController extends Controller
         $available = (clone $vehicles)->where('v.status', 'Available')
             ->whereNotExists(function ($q) use ($wall) {
                 $q->selectRaw('1')->from('booking_tb as b')->whereColumn('b.vehicle_id', 'v.ID')->whereIn('b.status', ['Confirmed', 'Converted to Rental'])->where('b.pickup_at', '<=', $wall)->where('b.expected_return_at', '>', $wall)
-                    ->whereNotExists(fn ($r) => $r->selectRaw('1')->from('rental_tb as completed')->whereColumn('completed.booking_id', 'b.ID')->where('completed.status', 'Completed'));
-            })->whereNotExists(fn ($q) => $q->selectRaw('1')->from('vehicle_unavailability_tb as u')->whereColumn('u.vehicle_id', 'v.ID')->whereIn('u.status', ['Scheduled', 'Active'])->where('u.starts_at', '<=', $wall)->where(fn ($e) => $e->whereNull('u.ends_at')->orWhere('u.ends_at', '>', $wall)))->count();
+                    ->whereNotExists(fn($r) => $r->selectRaw('1')->from('rental_tb as completed')->whereColumn('completed.booking_id', 'b.ID')->where('completed.status', 'Completed'));
+            })->whereNotExists(fn($q) => $q->selectRaw('1')->from('vehicle_unavailability_tb as u')->whereColumn('u.vehicle_id', 'v.ID')->whereIn('u.status', ['Scheduled', 'Active'])->where('u.starts_at', '<=', $wall)->where(fn($e) => $e->whereNull('u.ends_at')->orWhere('u.ends_at', '>', $wall)))->count();
         $analytics = app(DashboardAnalyticsService::class);
         $financial = $analytics->finance($f);
         $period = $financial['period'];
@@ -58,9 +58,17 @@ class DashboardController extends Controller
             return ['rental_number' => \App\Services\CodeGenerator::reference('rental', $r->ID), 'customer' => $s['customer']['name'], 'vehicle' => $s['vehicle']['number'], 'expected_return_at' => $r->expected_return_at, 'overdue' => $r->expected_return_at < $wall];
         });
 
-        return response()->json(['status' => true, 'data' => ['installation_branch' => app(\App\Services\InstallationBranch::class)->current()->branch_name, 'filters' => $f, 'as_of' => $wall, 'timezone' => config('rental.timezone'),
+        return response()->json(['status' => true, 'data' => [
+            'installation_branch' => app(\App\Services\InstallationBranch::class)->current()->branch_name,
+            'filters' => $f,
+            'as_of' => $wall,
+            'timezone' => config('rental.timezone'),
             'current' => ['active_rentals' => (clone $active)->count(), 'confirmed_bookings' => $activeBookings->count(), 'overdue_rentals' => (clone $active)->join('booking_tb as b', 'b.ID', '=', 'r.booking_id')->where('b.expected_return_at', '<', $wall)->count(), 'upcoming_returns' => (clone $active)->join('booking_tb as b', 'b.ID', '=', 'r.booking_id')->whereBetween('b.expected_return_at', [$wall, $now->addDays(7)->format('Y-m-d H:i:s')])->count(), 'available_vehicles' => $available, 'fleet_total' => (clone $vehicles)->count(), 'outstanding_invoices' => $unpaidCount, 'outstanding_balance' => BookingService::money($outstanding), 'deposit_held' => BookingService::money($held), 'completed_deposit_count' => (int) $depositTotals->pending_count, 'completed_deposit_unsettled' => BookingService::money($pendingSettlement), 'active_maintenance' => (clone $maintenance)->where('m.status', 'Active')->count(), 'scheduled_maintenance' => (clone $maintenance)->where('m.status', 'Scheduled')->count(), 'expired_documents' => (clone $docs)->whereDate('d.expires_on', '<', $now->toDateString())->count(), 'expiring_documents' => (clone $docs)->whereBetween('d.expires_on', [$now->toDateString(), $now->addDays(30)->toDateString()])->count()],
-            'period' => $period, 'daily' => $daily, 'payment_methods' => $financial['payment_methods'], 'analytics' => $analytics->operations($f), 'returns' => $returns,
+            'period' => $period,
+            'daily' => $daily,
+            'payment_methods' => $financial['payment_methods'],
+            'analytics' => $analytics->operations($f),
+            'returns' => $returns,
             'fleet_status' => (clone $vehicles)->selectRaw('v.status as name, COUNT(*) as value')->groupBy('v.status')->get(),
         ]])->header('Cache-Control', 'private, no-store');
     }

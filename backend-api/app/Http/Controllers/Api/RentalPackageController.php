@@ -29,8 +29,8 @@ class RentalPackageController extends Controller
             if (isset($filters['id'])) {
                 $query->where('v.ID', $filters['id']);
             } elseif (!empty($filters['q'])) {
-                $search = '%'.$filters['q'].'%';
-                $query->where(fn ($q) => $q->where('v.vehicle_number', 'like', $search)
+                $search = '%' . $filters['q'] . '%';
+                $query->where(fn($q) => $q->where('v.vehicle_number', 'like', $search)
                     ->orWhere('m.model_name', 'like', $search)->orWhere('b.brand_name', 'like', $search));
             }
             $vehicles = $query
@@ -219,13 +219,13 @@ class RentalPackageController extends Controller
             'vehicle_id' => ['nullable', 'integer', 'min:1'],
         ]);
         try {
-            $query = DB::table(self::TABLE.' as p');
+            $query = DB::table(self::TABLE . ' as p');
             foreach (['status', 'billing_unit', 'vehicle_id'] as $field) {
-                if (isset($filters[$field])) $query->where('p.'.$field, $filters[$field]);
+                if (isset($filters[$field])) $query->where('p.' . $field, $filters[$field]);
             }
             if (!empty($filters['q'])) {
-                $search = '%'.$filters['q'].'%';
-                $query->where(fn ($q) => $q->where('p.package_name', 'like', $search)->orWhere('v.vehicle_number', 'like', $search));
+                $search = '%' . $filters['q'] . '%';
+                $query->where(fn($q) => $q->where('p.package_name', 'like', $search)->orWhere('v.vehicle_number', 'like', $search));
             }
             $packages = $query
                 ->join('vehicle_tb as v', 'v.ID', '=', 'p.vehicle_id')

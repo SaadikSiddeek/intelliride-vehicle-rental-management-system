@@ -75,7 +75,7 @@ class BranchController extends Controller
                 if (! $request->has('manager_name') && $request->has('manager_id')) {
                     $data['manager_id'] = $validated['manager_id'] ?? null;
                     $staff = $data['manager_id'] ? DB::table('staff_tb')->where('ID', $data['manager_id'])->first(['first_name', 'last_name']) : null;
-                    $data['manager_name'] = $staff ? mb_substr(trim($staff->first_name.' '.$staff->last_name), 0, 200) : null;
+                    $data['manager_name'] = $staff ? mb_substr(trim($staff->first_name . ' ' . $staff->last_name), 0, 200) : null;
                 }
 
                 if ($existingBranch) {
@@ -132,8 +132,14 @@ class BranchController extends Controller
         try {
             $current = app(\App\Services\InstallationBranch::class)->current();
             $branches = DB::table('branch_tb')->where('ID', $current->ID)->select([
-                'ID as id', 'branch_name', 'branch_code', 'address', 'contact_number',
-                'manager_id', 'manager_name', 'status',
+                'ID as id',
+                'branch_name',
+                'branch_code',
+                'address',
+                'contact_number',
+                'manager_id',
+                'manager_name',
+                'status',
             ])->orderByDesc('ID')->get();
             // Preserve the previous listing alias without loading the staff directory.
             foreach ($branches as $branch) {

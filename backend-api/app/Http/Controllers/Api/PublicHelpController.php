@@ -31,7 +31,7 @@ class PublicHelpController extends Controller
         foreach ($history as $i => $turn) {
             abort_if($turn['role'] !== ($i % 2 === 0 ? 'user' : 'assistant'), 422, 'Conversation history is invalid.');
         }
-        abort_if(mb_strlen($data['message']) + collect($history)->sum(fn ($turn) => mb_strlen($turn['content'])) > 12000, 422, 'Please start a new conversation.');
+        abort_if(mb_strlen($data['message']) + collect($history)->sum(fn($turn) => mb_strlen($turn['content'])) > 12000, 422, 'Please start a new conversation.');
         $product = $this->knowledge();
         $response = app(AIServiceGateway::class)->forward('public/chat', ['message' => $data['message'], 'history' => $history, 'knowledge' => json_encode($product, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
         if ($response->isSuccessful()) {

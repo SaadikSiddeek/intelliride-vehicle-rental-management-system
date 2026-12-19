@@ -21,7 +21,7 @@ class InvoiceOutputController extends Controller
         abort_unless($invoice, 404, 'Issued invoice not found.');
         $invoice->snapshot = json_decode($invoice->snapshot, true);
         $invoice->summary = $service->summary($invoice);
-        $receipts = DB::table('booking_payment_tb')->where('booking_id', $invoice->booking_id)->orderBy('ID')->get()->map(fn ($p) => ['source' => 'Booking advance', 'date' => $p->paid_on, 'method' => $p->method, 'reference' => $p->reference, 'amount' => $p->amount])->concat(DB::table('invoice_payment_tb')->where('invoice_id', $invoice->ID)->orderBy('ID')->get()->map(fn ($p) => ['source' => 'Invoice payment', 'date' => $p->paid_on, 'method' => $p->method, 'reference' => $p->reference, 'amount' => $p->amount]));
+        $receipts = DB::table('booking_payment_tb')->where('booking_id', $invoice->booking_id)->orderBy('ID')->get()->map(fn($p) => ['source' => 'Booking advance', 'date' => $p->paid_on, 'method' => $p->method, 'reference' => $p->reference, 'amount' => $p->amount])->concat(DB::table('invoice_payment_tb')->where('invoice_id', $invoice->ID)->orderBy('ID')->get()->map(fn($p) => ['source' => 'Invoice payment', 'date' => $p->paid_on, 'method' => $p->method, 'reference' => $p->reference, 'amount' => $p->amount]));
         $company = $invoice->snapshot['company'] ?? config('rental.company');
         $logo = $company['logo_data'] ?? app(BusinessProfileService::class)->logoData(null);
         $html = view('invoices.landscape', ['invoice' => $invoice, 'receipts' => $receipts, 'logo' => $logo, 'logo_size' => app(BusinessProfileService::class)->logoDimensions($logo, 190, 58), 'company' => $company, 'generated' => now(config('rental.timezone'))->format('Y-m-d H:i:s')])->render();
@@ -39,6 +39,6 @@ class InvoiceOutputController extends Controller
         $pdf->setPaper('A4', 'landscape');
         $pdf->render();
 
-        return response($pdf->output(), 200, [...$headers, 'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$invoice->summary['invoice_number'].'.pdf"']);
+        return response($pdf->output(), 200, [...$headers, 'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="' . $invoice->summary['invoice_number'] . '.pdf"']);
     }
 }

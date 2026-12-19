@@ -128,7 +128,7 @@ class CustomerController extends Controller
         $this->authorizeStaff($request);
         $validator = $this->customerValidator($request);
         if ($validator->fails()) {
-            return response()->json(['status'=>false, 'errors'=>$validator->errors()],422);
+            return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
         }
 
         $data = $validator->validated();
@@ -302,7 +302,7 @@ class CustomerController extends Controller
                 if (!empty($filters[$field])) $query->where($field, $filters[$field]);
             }
             if (!empty($filters['q'])) {
-                $search = '%'.$filters['q'].'%';
+                $search = '%' . $filters['q'] . '%';
                 $query->where(function ($query) use ($search) {
                     $query->where('full_name', 'like', $search)
                         ->orWhere('mobile', 'like', $search)
@@ -402,7 +402,7 @@ class CustomerController extends Controller
         if (isset($filters['id'])) {
             $query->where('ID', $filters['id']);
         } elseif (!empty($filters['q'])) {
-            $search = '%'.$filters['q'].'%';
+            $search = '%' . $filters['q'] . '%';
             $query->where(function ($q) use ($search, $filters) {
                 $q->where('full_name', 'like', $search)->orWhere('mobile', 'like', $search);
                 if (preg_match('/^CUS-(\d{1,18})$/i', trim($filters['q']), $match)) {
@@ -411,7 +411,7 @@ class CustomerController extends Controller
             });
         }
         $options = $query->orderBy('full_name')->limit(20)->get(['ID', 'full_name'])
-            ->map(fn ($customer) => ['id' => $customer->ID, 'text' => $customer->full_name.' — '.$this->customerCode($customer->ID)]);
+            ->map(fn($customer) => ['id' => $customer->ID, 'text' => $customer->full_name . ' — ' . $this->customerCode($customer->ID)]);
         return response()->json(['success' => true, 'data' => $options])->header('Cache-Control', 'private, no-store');
     }
 

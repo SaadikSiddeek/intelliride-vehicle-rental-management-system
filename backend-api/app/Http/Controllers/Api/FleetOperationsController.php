@@ -25,17 +25,20 @@ class FleetOperationsController extends Controller
         $q = DB::table('vehicle_document_tb as d')->join('vehicle_tb as v', 'v.ID', '=', 'd.vehicle_id');
         if (isset($f['vehicle_id'])) {
             $q->where('d.vehicle_id', $f['vehicle_id']);
-        }$today = now(config('rental.timezone'))->toDateString();
+        }
+        $today = now(config('rental.timezone'))->toDateString();
         if (($f['status'] ?? '') === 'Superseded') {
             $q->whereNotNull('d.superseded_at');
         } else {
             $q->whereNull('d.superseded_at');
             if (($f['status'] ?? '') === 'Expired') {
                 $q->where('d.expires_on', '<', $today);
-            }if (($f['status'] ?? '') === 'Expiring') {
+            }
+            if (($f['status'] ?? '') === 'Expiring') {
                 $q->whereBetween('d.expires_on', [$today, now(config('rental.timezone'))->addDays(30)->toDateString()]);
-            }if (($f['status'] ?? '') === 'Current') {
-                $q->where(fn ($q) => $q->whereNull('d.expires_on')->orWhere('d.expires_on', '>=', $today));
+            }
+            if (($f['status'] ?? '') === 'Current') {
+                $q->where(fn($q) => $q->whereNull('d.expires_on')->orWhere('d.expires_on', '>=', $today));
             }
         }
         $rows = $q->orderByDesc('d.ID')->get(['d.ID as id', 'd.vehicle_id', 'v.vehicle_number', 'd.document_type', 'd.document_number', 'd.issued_on', 'd.expires_on', 'd.renewal_of', 'd.superseded_at', 'd.uploaded_by']);
@@ -43,7 +46,7 @@ class FleetOperationsController extends Controller
             $row->status = $row->superseded_at ? 'Superseded' : ($row->expires_on && $row->expires_on < $today ? 'Expired' : 'Current');
         }
 
-return response()->json(['status' => true, 'data' => $rows])->header('Cache-Control', 'private, no-store');
+        return response()->json(['status' => true, 'data' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
     public function saveDocument(Request $r)
@@ -55,16 +58,17 @@ return response()->json(['status' => true, 'data' => $rows])->header('Cache-Cont
             $id = DB::transaction(function () use ($r, $data, &$path) {
                 $v = DB::table('vehicle_tb')->where('ID', $data['vehicle_id'])->lockForUpdate()->first();
                 abort_unless($v, 404, 'Vehicle not found.');
-                $key = $v->ID.':'.$data['document_type'];
+                $key = $v->ID . ':' . $data['document_type'];
                 $old = DB::table('vehicle_document_tb')->where('current_key', $key)->lockForUpdate()->first();
                 if (isset($data['renewal_of'])) {
                     if (! $old || (int) $old->ID !== (int) $data['renewal_of']) {
                         throw ValidationException::withMessages(['renewal_of' => 'Only the current document of this type can be renewed.']);
-                    }DB::table('vehicle_document_tb')->where('ID', $old->ID)->update(['current_key' => null, 'superseded_at' => now(), 'updated_at' => now()]);
+                    }
+                    DB::table('vehicle_document_tb')->where('ID', $old->ID)->update(['current_key' => null, 'superseded_at' => now(), 'updated_at' => now()]);
                 } elseif ($old) {
                     throw ValidationException::withMessages(['document_type' => 'A current document already exists. Use Renew to preserve its history.']);
                 }
-                $path = Storage::disk('fleet_documents')->putFile('vehicle_'.$v->ID, $r->file('file'));
+                $path = Storage::disk('fleet_documents')->putFile('vehicle_' . $v->ID, $r->file('file'));
                 unset($data['file']);
                 $id = DB::table('vehicle_document_tb')->insertGetId([...$data, 'current_key' => $key, 'path' => $path, 'uploaded_by' => $r->user()->getAuthIdentifier(), 'created_at' => now(), 'updated_at' => now()], 'ID');
                 $column = ['Insurance' => 'insurance_expiry_date', 'Registration' => 'registration_expiry_date'][$data['document_type']] ?? null;
@@ -72,7 +76,7 @@ return response()->json(['status' => true, 'data' => $rows])->header('Cache-Cont
                     DB::table('vehicle_tb')->where('ID', $v->ID)->update([$column => $data['expires_on'] ?? null, 'updated_at' => now()]);
                 }
 
-return $id;
+                return $id;
             });
         } catch (Throwable $e) {
             if ($path) {
@@ -81,7 +85,8 @@ return $id;
                 } catch (Throwable $cleanup) {
                     report($cleanup);
                 }
-            }throw $e;
+            }
+            throw $e;
         }
 
         return response()->json(['status' => true, 'data' => ['ID' => $id], 'message' => 'Vehicle document saved; earlier versions remain preserved.'], 201);
@@ -94,7 +99,7 @@ return $id;
         $disk = Storage::disk('fleet_documents');
         abort_unless($d && $disk->exists($d->path), 404);
 
-        return $disk->download($d->path, 'vehicle-document-'.$id.'.'.pathinfo($d->path, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $disk->download($d->path, 'vehicle-document-' . $id . '.' . pathinfo($d->path, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function getMaintenance(Request $r)
@@ -104,11 +109,11 @@ return $id;
         $q = DB::table('maintenance_tb as m')->join('vehicle_tb as v', 'v.ID', '=', 'm.vehicle_id');
         foreach (['vehicle_id', 'status'] as $key) {
             if (isset($f[$key])) {
-                $q->where('m.'.$key, $f[$key]);
+                $q->where('m.' . $key, $f[$key]);
             }
         }
 
-return response()->json(['status' => true, 'data' => $q->orderByDesc('m.ID')->get(['m.ID as id', 'm.*', 'v.vehicle_number'])]);
+        return response()->json(['status' => true, 'data' => $q->orderByDesc('m.ID')->get(['m.ID as id', 'm.*', 'v.vehicle_number'])]);
     }
 
     public function saveMaintenance(Request $r, BookingService $service)
@@ -126,8 +131,9 @@ return response()->json(['status' => true, 'data' => $q->orderByDesc('m.ID')->ge
             $row = $data;
             unset($row['upd_id']);
             foreach (['starts_at', 'ends_at'] as $key) {
-                $row[$key] = str_replace('T', ' ', $data[$key]).':00';
-            }$row['updated_by'] = $r->user()->getAuthIdentifier();
+                $row[$key] = str_replace('T', ' ', $data[$key]) . ':00';
+            }
+            $row['updated_by'] = $r->user()->getAuthIdentifier();
             $row['updated_at'] = now();
             if ($existing) {
                 DB::table('maintenance_tb')->where('ID', $existing->ID)->update($row);
@@ -164,11 +170,12 @@ return response()->json(['status' => true, 'data' => $q->orderByDesc('m.ID')->ge
             } elseif ($data['status'] === 'Completed') {
                 if ($m->status !== 'Active') {
                     throw ValidationException::withMessages(['status' => 'Only active maintenance can be completed.']);
-                }$release = $data['release_status'] ?? 'Inspection Required';
+                }
+                $release = $data['release_status'] ?? 'Inspection Required';
                 if ($release === 'Available' && ! ($data['release_approved'] ?? false)) {
                     throw ValidationException::withMessages(['release_approved' => 'Explicit inspection approval is required before vehicle release.']);
                 }
-                if ($release === 'Available' && DB::table('vehicle_unavailability_tb')->where('vehicle_id', $v->ID)->where('ID', '!=', $m->availability_block_id)->whereIn('status', ['Active', 'Scheduled'])->where('starts_at', '<=', $now)->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))->exists()) {
+                if ($release === 'Available' && DB::table('vehicle_unavailability_tb')->where('vehicle_id', $v->ID)->where('ID', '!=', $m->availability_block_id)->whereIn('status', ['Active', 'Scheduled'])->where('starts_at', '<=', $now)->where(fn($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))->exists()) {
                     throw ValidationException::withMessages(['release_approved' => 'Another active calendar block prevents release.']);
                 }
                 DB::table('vehicle_unavailability_tb')->where('ID', $m->availability_block_id)->update(['status' => 'Completed', 'ends_at' => $now, 'updated_at' => now()]);
@@ -176,7 +183,8 @@ return response()->json(['status' => true, 'data' => $q->orderByDesc('m.ID')->ge
             } else {
                 if ($m->status !== 'Scheduled') {
                     throw ValidationException::withMessages(['status' => 'Only scheduled maintenance can be cancelled.']);
-                }DB::table('vehicle_unavailability_tb')->where('ID', $m->availability_block_id)->update(['status' => 'Cancelled', 'updated_at' => now()]);
+                }
+                DB::table('vehicle_unavailability_tb')->where('ID', $m->availability_block_id)->update(['status' => 'Cancelled', 'updated_at' => now()]);
             }
             DB::table('maintenance_tb')->where('ID', $m->ID)->update(['status' => $data['status'], 'completed_at' => $data['status'] === 'Completed' ? $now : null, 'updated_by' => $r->user()->getAuthIdentifier(), 'updated_at' => now()]);
         }, 3);

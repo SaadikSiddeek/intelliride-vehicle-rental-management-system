@@ -35,7 +35,7 @@ class ReportController extends Controller
         if (isset($f['id'])) {
             $q->where('ID', $f['id']);
         } elseif (! empty($f['q'])) {
-            $q->where('full_name', 'like', '%'.$f['q'].'%');
+            $q->where('full_name', 'like', '%' . $f['q'] . '%');
         }
 
         return response()->json(['success' => true, 'data' => $q->orderBy('full_name')->limit(20)->get(['ID as id', 'full_name as text'])]);
@@ -44,7 +44,7 @@ class ReportController extends Controller
     public function build(Request $r, ReportService $service): array
     {
         app(RentalController::class)->authorizeStaff($r);
-        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'overdue_only' => ['nullable', 'boolean'], 'payment_method' => ['nullable', Rule::in(['cash','bank_transfer','card'])], 'include_payment_method' => ['nullable','boolean'], 'type' => ['required', Rule::in(array_keys(ReportService::TYPES))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'customer_id' => ['nullable', 'integer', 'min:1'], 'vehicle_id' => ['nullable', 'integer', 'min:1'], 'branch_id' => ['nullable', 'integer', 'min:1'], 'staff_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', 'string', 'max:40'], 'include_identity' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:10,200']]);
+        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'overdue_only' => ['nullable', 'boolean'], 'payment_method' => ['nullable', Rule::in(['cash', 'bank_transfer', 'card'])], 'include_payment_method' => ['nullable', 'boolean'], 'type' => ['required', Rule::in(array_keys(ReportService::TYPES))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'customer_id' => ['nullable', 'integer', 'min:1'], 'vehicle_id' => ['nullable', 'integer', 'min:1'], 'branch_id' => ['nullable', 'integer', 'min:1'], 'staff_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', 'string', 'max:40'], 'include_identity' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:10,200']]);
         if (! empty($f['include_identity'])) {
             abort_unless(app(\App\Services\AccessService::class)->identity($r->user()), 403, 'Identity export permission is required.');
         }
@@ -73,7 +73,8 @@ class ReportController extends Controller
             }
             if (count($rows) >= 20000) {
                 throw ValidationException::withMessages(['filters' => 'This report exceeds 20,000 rows. Narrow the date/entity filters and export in batches.']);
-            }$row = array_intersect_key($row, array_flip($columns));
+            }
+            $row = array_intersect_key($row, array_flip($columns));
             if (! empty($f['q']) && ! str_contains(mb_strtolower(implode(' ', array_map('strval', $row))), mb_strtolower($f['q']))) {
                 continue;
             }
@@ -85,7 +86,7 @@ class ReportController extends Controller
             }
         }
 
-        return ['title' => ReportService::TYPES[$f['type']], 'columns' => $columns, 'rows' => $rows, 'totals' => array_map(fn ($v) => (float) $v, $totals), 'filters' => $f, 'generated_at' => now(config('rental.timezone'))->format('Y-m-d H:i:s'), 'timezone' => config('rental.timezone')];
+        return ['title' => ReportService::TYPES[$f['type']], 'columns' => $columns, 'rows' => $rows, 'totals' => array_map(fn($v) => (float) $v, $totals), 'filters' => $f, 'generated_at' => now(config('rental.timezone'))->format('Y-m-d H:i:s'), 'timezone' => config('rental.timezone')];
     }
 
     public function getReport(Request $r, ReportService $service)
@@ -102,13 +103,13 @@ class ReportController extends Controller
     {
         $r->validate(['format' => ['required', Rule::in(['csv', 'xlsx', 'html', 'pdf'])]]);
         $report = $this->build($r, $service);
-        $name = 'intelliride-'.$report['filters']['type'];
+        $name = 'intelliride-' . $report['filters']['type'];
         $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
         if ($r->input('format') === 'csv') {
-            return response($export->csv($report), 200, [...$headers, 'Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$name.'.csv"']);
+            return response($export->csv($report), 200, [...$headers, 'Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="' . $name . '.csv"']);
         }
         if ($r->input('format') === 'xlsx') {
-            return response()->download($export->xlsx($report), $name.'.xlsx', [...$headers, 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
+            return response()->download($export->xlsx($report), $name . '.xlsx', [...$headers, 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
         }
         if (count($report['rows']) > 500) {
             throw ValidationException::withMessages(['format' => 'Print and PDF support up to 500 rows. Narrow the filters or use Excel/CSV.']);
@@ -127,6 +128,6 @@ class ReportController extends Controller
         $pdf->setPaper(count($report['columns']) > 12 ? 'A3' : 'A4', 'landscape');
         $pdf->render();
 
-        return response($pdf->output(), 200, [...$headers, 'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$name.'.pdf"']);
+        return response($pdf->output(), 200, [...$headers, 'Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="' . $name . '.pdf"']);
     }
 }

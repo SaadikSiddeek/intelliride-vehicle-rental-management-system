@@ -35,16 +35,16 @@ class FinanceController extends Controller
         $rows = $query->orderByDesc('ID')->get()->map(function ($i) use ($service) {
             $s = json_decode($i->snapshot, true);
 
-            return ['id' => $i->ID, 'text' => \App\Services\CodeGenerator::reference('invoice', $i->ID).' — '.$s['rental']['rental_snapshot']['customer']['name'], ...$service->summary($i)];
+            return ['id' => $i->ID, 'text' => \App\Services\CodeGenerator::reference('invoice', $i->ID) . ' — ' . $s['rental']['rental_snapshot']['customer']['name'], ...$service->summary($i)];
         });
         if (! empty($f['q'])) {
-            $rows = $rows->filter(fn ($r) => str_contains(mb_strtolower($r['text']), mb_strtolower($f['q'])))->values();
+            $rows = $rows->filter(fn($r) => str_contains(mb_strtolower($r['text']), mb_strtolower($f['q'])))->values();
         }
         if (! empty($f['refunds_only'])) {
-            $rows = $rows->filter(fn ($r) => $r['payment_status'] === 'Paid' && BookingService::cents($r['deposit_held']) > 0)->values();
+            $rows = $rows->filter(fn($r) => $r['payment_status'] === 'Paid' && BookingService::cents($r['deposit_held']) > 0)->values();
         }
 
-        return response()->json(['success' => true, 'data' => $rows->take(20)->values()->map(fn ($r) => ['id' => $r['id'], 'text' => $r['text']])]);
+        return response()->json(['success' => true, 'data' => $rows->take(20)->values()->map(fn($r) => ['id' => $r['id'], 'text' => $r['text']])]);
     }
 
     public function getInvoices(Request $request, FinanceService $service)
@@ -54,7 +54,8 @@ class FinanceController extends Controller
         $query = DB::table('invoice_tb')->where('status', 'Issued');
         if (isset($f['from'])) {
             $query->whereDate('issued_on', '>=', $f['from']);
-        }if (isset($f['to'])) {
+        }
+        if (isset($f['to'])) {
             $query->whereDate('issued_on', '<=', $f['to']);
         }
         $rows = $query->orderByDesc('ID')->get()->map(function ($i) use ($service) {
@@ -65,8 +66,9 @@ class FinanceController extends Controller
         });
         if (! empty($f['payment_status'])) {
             $rows = $rows->where('payment_status', $f['payment_status'])->values();
-        }if (! empty($f['q'])) {
-            $rows = $rows->filter(fn ($r) => str_contains(mb_strtolower(implode(' ', array_values($r))), mb_strtolower($f['q'])))->values();
+        }
+        if (! empty($f['q'])) {
+            $rows = $rows->filter(fn($r) => str_contains(mb_strtolower(implode(' ', array_values($r))), mb_strtolower($f['q'])))->values();
         }
 
         return response()->json(['status' => true, 'data' => $rows])->header('Cache-Control', 'private, no-store');
@@ -102,7 +104,8 @@ class FinanceController extends Controller
         $data = $request->validate(['invoice_id' => ['required', 'integer', 'min:1'], 'request_id' => ['required', 'uuid'], 'amount' => ['required', 'numeric', 'gt:0', 'regex:/^\d{1,10}(\.\d{1,2})?$/'], 'method' => ['required', Rule::in(['cash', 'bank_transfer', 'card'])], 'reference' => ['nullable', 'string', 'max:150'], 'paid_on' => ['required', 'date_format:Y-m-d'], 'approved' => ['accepted']]);
         if ($data['paid_on'] > now(config('rental.timezone'))->toDateString()) {
             throw ValidationException::withMessages(['paid_on' => 'Payment date cannot be in the future.']);
-        }if ($data['method'] !== 'cash' && empty($data['reference'])) {
+        }
+        if ($data['method'] !== 'cash' && empty($data['reference'])) {
             throw ValidationException::withMessages(['reference' => 'A reference is required for card/bank payments.']);
         }
         $first = DB::table('invoice_tb')->where('ID', $data['invoice_id'])->first();
@@ -116,7 +119,7 @@ class FinanceController extends Controller
                     throw ValidationException::withMessages(['request_id' => 'This request key was already used for a different receipt.']);
                 }
 
-return $existing->ID;
+                return $existing->ID;
             }
             if ($invoice->status !== 'Issued' || BookingService::cents($data['amount']) > BookingService::cents($service->summary($invoice)['balance'])) {
                 throw ValidationException::withMessages(['amount' => 'Payment cannot exceed the issued invoice outstanding balance.']);
@@ -145,14 +148,14 @@ return $existing->ID;
         $id = DB::transaction(function () use ($request, $data, $first, $service) {
             $rental = Rental::where('ID', $first->rental_id)->lockForUpdate()->firstOrFail();
             $invoice = DB::table('invoice_tb')->where('ID', $first->ID)->lockForUpdate()->first();
-            $key = 'refund:'.$data['request_id'];
+            $key = 'refund:' . $data['request_id'];
             $existing = DB::table('rental_deposit_tb')->where('settlement_key', $key)->first();
             if ($existing) {
                 if ((int) $existing->invoice_id !== $invoice->ID || BookingService::cents($existing->amount) !== BookingService::cents($data['amount']) || $existing->method !== $data['method'] || ($existing->reference ?? null) !== ($data['reference'] ?? null) || $existing->reason !== $data['reason']) {
                     throw ValidationException::withMessages(['request_id' => 'This request key was already used for a different refund.']);
                 }
 
-return $existing->ID;
+                return $existing->ID;
             }
             $summary = $service->summary($invoice);
             if ($rental->status !== 'Completed' || $summary['payment_status'] !== 'Paid' || BookingService::cents($data['amount']) > BookingService::cents($summary['deposit_held'])) {
@@ -173,7 +176,7 @@ return $existing->ID;
         $f = $this->filters($request);
         $rows = collect();
         foreach (['booking_payment_tb' => 'Booking Advance', 'invoice_payment_tb' => 'Invoice Payment'] as $table => $source) {
-            $q = DB::table($table.' as p');
+            $q = DB::table($table . ' as p');
             $columns = ['p.*'];
             if ($source === 'Invoice Payment') {
                 $q->leftJoin('invoice_tb as i', 'i.ID', '=', 'p.invoice_id');
@@ -181,20 +184,32 @@ return $existing->ID;
             }
             if (isset($f['from'])) {
                 $q->where('paid_on', '>=', $f['from']);
-            }if (isset($f['to'])) {
+            }
+            if (isset($f['to'])) {
                 $q->where('paid_on', '<=', $f['to']);
-            }if (isset($f['method'])) {
+            }
+            if (isset($f['method'])) {
                 $q->where('method', $f['method']);
-            }foreach ($q->orderByDesc('p.ID')->get($columns) as $p) {
-                $rows->push(['id' => \App\Services\CodeGenerator::reference($source === 'Booking Advance' ? 'advance' : 'payment', $p->ID), 'source' => $source, 'booking_id' => $p->booking_id ?? null, 'invoice_id' => $p->invoice_id ?? null,
+            }
+            foreach ($q->orderByDesc('p.ID')->get($columns) as $p) {
+                $rows->push([
+                    'id' => \App\Services\CodeGenerator::reference($source === 'Booking Advance' ? 'advance' : 'payment', $p->ID),
+                    'source' => $source,
+                    'booking_id' => $p->booking_id ?? null,
+                    'invoice_id' => $p->invoice_id ?? null,
                     'invoice_number' => isset($p->invoice_id) ? \App\Services\CodeGenerator::reference('invoice', $p->invoice_id) : null,
                     'booking_number' => isset($p->booking_id) || isset($p->linked_booking_id) ? \App\Services\CodeGenerator::reference('booking', $p->booking_id ?? $p->linked_booking_id) : null,
-                    'amount' => $p->amount, 'method' => $p->method, 'reference' => $p->reference, 'paid_on' => $p->paid_on, 'recorded_by' => $p->recorded_by]);
+                    'amount' => $p->amount,
+                    'method' => $p->method,
+                    'reference' => $p->reference,
+                    'paid_on' => $p->paid_on,
+                    'recorded_by' => $p->recorded_by
+                ]);
             }
         }
 
         $names = ActorDisplay::names($rows->pluck('recorded_by'));
-        $rows = $rows->map(fn ($row) => [...$row, 'recorded_by_name' => ActorDisplay::label($row['recorded_by'], $names)]);
+        $rows = $rows->map(fn($row) => [...$row, 'recorded_by_name' => ActorDisplay::label($row['recorded_by'], $names)]);
 
         return response()->json(['status' => true, 'data' => $rows->sortByDesc('paid_on')->values()])->header('Cache-Control', 'private, no-store');
     }
@@ -206,10 +221,12 @@ return $existing->ID;
         $q = DB::table('rental_deposit_tb')->where('entry_type', 'Refunded');
         if (isset($f['from'])) {
             $q->whereDate('created_at', '>=', $f['from']);
-        }if (isset($f['to'])) {
+        }
+        if (isset($f['to'])) {
             $q->whereDate('created_at', '<=', $f['to']);
-        }if (isset($f['method'])) {
-            $q->where('method',$f['method']);
+        }
+        if (isset($f['method'])) {
+            $q->where('method', $f['method']);
         }
 
         $rows = $q->orderByDesc('ID')->get(['ID as id', 'rental_id', 'invoice_id', 'amount', 'method', 'reference', 'reason', 'recorded_by', 'created_at']);

@@ -15,10 +15,13 @@ class WorkspaceNotificationController extends Controller
         $items = $user->notifications()->where('type', WorkspaceMessageReceived::class)->simplePaginate(20);
 
         return response()->json([
-            'data' => $items->getCollection()->map(fn ($item) => [
-                'id' => $item->id, 'conversation_id' => $item->data['conversation_id'],
-                'title' => 'New message', 'description' => 'From '.$item->data['sender'],
-                'at' => $item->created_at->toISOString(), 'read' => $item->read_at !== null,
+            'data' => $items->getCollection()->map(fn($item) => [
+                'id' => $item->id,
+                'conversation_id' => $item->data['conversation_id'],
+                'title' => 'New message',
+                'description' => 'From ' . $item->data['sender'],
+                'at' => $item->created_at->toISOString(),
+                'read' => $item->read_at !== null,
             ]),
             'more' => $items->hasMorePages(),
             'unread' => $user->unreadNotifications()->where('type', WorkspaceMessageReceived::class)->count(),

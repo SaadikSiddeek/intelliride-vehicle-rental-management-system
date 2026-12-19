@@ -65,7 +65,7 @@ class InputFiltersController extends Controller
             $query->where('status', true);
             if ($request->user()->user_type === 'admin') {
                 $allowed = $p->delegable($request->user());
-                $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from('role_permission_tb as rp')->whereColumn('rp.role_id', 'roles_tb.ID')->whereNotIn('rp.permission_code', $allowed));
+                $query->whereNotExists(fn($q) => $q->selectRaw('1')->from('role_permission_tb as rp')->whereColumn('rp.role_id', 'roles_tb.ID')->whereNotIn('rp.permission_code', $allowed));
             }
         }
 
