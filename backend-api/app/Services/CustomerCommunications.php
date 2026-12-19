@@ -40,26 +40,45 @@ class CustomerCommunications
         $valid = is_string($recipient) && filter_var($recipient,FILTER_VALIDATE_EMAIL);
         $uuid = (string) Str::uuid();
         $token = bin2hex(random_bytes(32));
-        $enabled = $notify && $valid && $this->emailEnabled();
+        $enabled = $notify && $valid && $this->emailRequested();
+        $ready = $enabled && $this->emailEnabled();
         $inserted = DB::table(self::TABLE)->insertOrIgnore([
             'id'=>$uuid,'event_key'=>$key,'kind'=>$kind,'booking_id'=>$data['booking_id'],'customer_id'=>$data['customer_id'],
             'recipient'=>$valid ? Crypt::encryptString($recipient) : null,
             'snapshot'=>Crypt::encryptString(json_encode($data,JSON_THROW_ON_ERROR)),
             'status'=>$enabled?'pending':(!$notify?'document_only':($valid?'disabled':'no_recipient')),
+            'failure_code'=>$enabled && !$ready?'mail_configuration_pending':null,
             'verification_hash'=>hash('sha256',$token),'verification_token'=>Crypt::encryptString($token),
             'verification_expires_at'=>now()->addDays(max(1,config('communications.verification_days'))),
             'created_at'=>now(),'updated_at'=>now(),
         ]);
         if (!$inserted) return DB::table(self::TABLE)->where('event_key',$key)->value('id');
-        if ($enabled) $this->queue($uuid);
+        if ($ready) $this->queue($uuid);
         return $uuid;
+    }
+
+    private function emailRequested(): bool
+    {
+        return (bool) config('communications.email_enabled')
+            && !preg_match('/^intelliride_(?:qa|codex)_/i', DB::connection()->getDatabaseName());
     }
 
     public function emailEnabled(): bool
     {
-        return (bool) config('communications.email_enabled')
-            && !preg_match('/^intelliride_(?:qa|codex)_/i', DB::connection()->getDatabaseName())
-            && (app()->environment('testing') || in_array(config('mail.default'),['smtp','resend','ses','postmark'],true));
+        if (!$this->emailRequested()) return false;
+        if (app()->environment('testing')) return true;
+        if (!filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL)) return false;
+
+        return match (config('mail.default')) {
+            'resend' => filled(config('services.resend.key')),
+            'postmark' => filled(config('services.postmark.key')),
+            'ses' => filled(config('services.ses.key')) && filled(config('services.ses.secret')),
+            'smtp' => !(config('communications.restricted_smtp') && in_array((int) config('mail.mailers.smtp.port'), [25,465,587], true))
+                && filled(config('mail.mailers.smtp.host'))
+                && (config('mail.mailers.smtp.host') !== 'smtp.gmail.com'
+                    || (filled(config('mail.mailers.smtp.username')) && filled(config('mail.mailers.smtp.password')))),
+            default => false,
+        };
     }
 
     public function queue(string $id, bool $accessOnly = false): void
@@ -67,7 +86,7 @@ class CustomerCommunications
         if (!$this->emailEnabled()) return;
         if (!$accessOnly) {
             $claimed=DB::table(self::TABLE)->where('id',$id)->whereIn('status',['pending','failed'])
-                ->update(['status'=>'queued','queued_at'=>now(),'updated_at'=>now()]);
+                ->update(['status'=>'queued','failure_code'=>null,'queued_at'=>now(),'updated_at'=>now()]);
             if (!$claimed) return;
         }
         try {
@@ -81,7 +100,11 @@ class CustomerCommunications
 
     public function deliver(string $id, bool $accessOnly): void
     {
-        if (!$this->emailEnabled()) return;
+        if (!$this->emailEnabled()) {
+            if (!$accessOnly) DB::table(self::TABLE)->where('id',$id)->where('status','queued')
+                ->update(['status'=>'pending','failure_code'=>'mail_configuration_pending','updated_at'=>now()]);
+            return;
+        }
         $row=DB::table(self::TABLE)->where('id',$id)->first();
         if (!$row || $row->revoked_at) return;
         if ($accessOnly && !DB::table(self::TABLE)->where('id',$id)->where('access_pending',true)->update(['access_pending'=>false,'updated_at'=>now()])) return;

@@ -2,6 +2,7 @@
 
 return [
     'email_enabled' => env('COMMUNICATIONS_EMAIL_ENABLED', false),
+    'restricted_smtp' => env('COMMUNICATIONS_RESTRICT_SMTP', env('RENDER', false)),
     'frontend_url' => rtrim(env('COMMUNICATIONS_FRONTEND_URL', ''), '/'),
     'verification_days' => (int) env('COMMUNICATIONS_VERIFICATION_DAYS', 365),
     'pickup_hours' => (int) env('COMMUNICATIONS_PICKUP_HOURS', 24),

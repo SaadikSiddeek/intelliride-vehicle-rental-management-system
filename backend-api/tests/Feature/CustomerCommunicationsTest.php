@@ -240,3 +240,62 @@ it('queues a secure password recovery for active staff and consumes the native b
     $this->postJson('/api/password/reset',$payload)->assertOk();
     $this->postJson('/api/password/reset',$payload)->assertUnprocessable();
 });
+
+it('keeps committed booking email independent of a mocked SMS provider failure', function () {
+    DB::table('customer_tb')->where('ID', 1)->update(['mobile'=>'0712345678']);
+    config(['services.smslenz'=>['enabled'=>true,'user_id'=>'mock','api_key'=>'mock','sender_id'=>'mock','sms_url'=>'https://sms.invalid/send']]);
+    \Illuminate\Support\Facades\Http::fake(['https://sms.invalid/*'=>\Illuminate\Support\Facades\Http::response(['success'=>false],503)]);
+    $payload=communicationBooking(['request_id'=>(string)Str::uuid()]);
+    $booking=$this->postJson('/api/save_booking',$payload)->assertCreated()->json('data.ID');
+    $this->postJson('/api/save_booking',$payload)->assertOk();
+    expect(DB::table('booking_tb')->where('ID',$booking)->value('status'))->toBe('Confirmed');
+    expect(DB::table('sms_delivery_attempts_tb')->where('record_id',$booking)->value('status'))->toBe('uncertain');
+    \Illuminate\Support\Facades\Http::assertSentCount(1);
+    Queue::assertPushed(DeliverCustomerCommunication::class,1);
+    [$row,$mail]=communicationRun(communicationRow('booking_confirmed'));
+    expect($mail->hasTo('customer@example.test'))->toBeTrue();
+    app(CustomerCommunications::class)->deliver($row->id,false);
+    Mail::assertSentCount(1);
+});
+
+it('keeps the SMS and booking successful when email transport fails', function () {
+    DB::table('customer_tb')->where('ID', 1)->update(['mobile'=>'0712345678']);
+    config(['services.smslenz'=>['enabled'=>true,'user_id'=>'mock','api_key'=>'mock','sender_id'=>'mock','sms_url'=>'https://sms.invalid/send']]);
+    \Illuminate\Support\Facades\Http::fake(['https://sms.invalid/*'=>\Illuminate\Support\Facades\Http::response(['success'=>true])]);
+    $booking=$this->postJson('/api/save_booking',communicationBooking())->assertCreated()->json('data.ID');
+    Mail::shouldReceive('to')->once()->with('customer@example.test')->andReturnSelf();
+    Mail::shouldReceive('send')->once()->andThrow(new RuntimeException('Synthetic provider failure'));
+    app(CustomerCommunications::class)->deliver(communicationRow('booking_confirmed')->id,false);
+    expect(communicationRow('booking_confirmed')->status)->toBe('uncertain');
+    expect(DB::table('booking_tb')->where('ID',$booking)->value('status'))->toBe('Confirmed');
+    expect(DB::table('sms_delivery_attempts_tb')->where('record_id',$booking)->value('status'))->toBe('accepted');
+    \Illuminate\Support\Facades\Http::assertSentCount(1);
+});
+
+it('keeps enabled communications pending until the email provider is configured', function () {
+    app()->instance('env','local');
+    config(['mail.default'=>'resend','services.resend.key'=>null,'mail.from.address'=>'sender@example.test']);
+    $this->postJson('/api/save_booking',communicationBooking())->assertCreated();
+    $row=communicationRow('booking_confirmed');
+    expect($row->status)->toBe('pending')->and($row->failure_code)->toBe('mail_configuration_pending');
+    Queue::assertNothingPushed();
+    config(['services.resend.key'=>'synthetic-key']);
+    app(CustomerCommunications::class)->queue($row->id);
+    expect(communicationRow('booking_confirmed')->status)->toBe('queued');
+    Queue::assertPushed(DeliverCustomerCommunication::class,1);
+    config(['services.resend.key'=>null]);
+    app(CustomerCommunications::class)->deliver($row->id,false);
+    expect(communicationRow('booking_confirmed')->status)->toBe('pending')->and(communicationRow('booking_confirmed')->attempts)->toBe(0);
+    Mail::assertNothingSent();
+});
+
+it('does not attempt SMTP through a restricted hosting port', function () {
+    app()->instance('env','local');
+    config(['communications.restricted_smtp'=>true,'mail.default'=>'smtp','mail.from.address'=>'sender@example.test','mail.mailers.smtp.host'=>'smtp.gmail.com','mail.mailers.smtp.port'=>587,'mail.mailers.smtp.username'=>'sender@example.test','mail.mailers.smtp.password'=>'synthetic']);
+    $this->postJson('/api/save_booking',communicationBooking())->assertCreated();
+    expect(communicationRow('booking_confirmed')->status)->toBe('pending');
+    Queue::assertNothingPushed();
+    config(['communications.restricted_smtp'=>false]);
+    app(CustomerCommunications::class)->queue(communicationRow('booking_confirmed')->id);
+    Queue::assertPushed(DeliverCustomerCommunication::class,1);
+});
