@@ -1,3 +1,4 @@
+import useAgentCreate from "@/hooks/useAgentCreate";
 import { formatMoney, formatNumber } from "@/lib/display-values.mjs";
 import { statusColumn } from "@/lib/status-column";
 import usePermissions from "@/hooks/usePermissions";
@@ -438,6 +439,8 @@ export default function RentalPackage() {
       table.current = null;
     };
   }, [loadTable, openForm, can]);
+
+  useAgentCreate(can("rental_packages.create"), openForm);
 
   function changeDrawer(nextOpen) {
     if (formRequest.current) return;

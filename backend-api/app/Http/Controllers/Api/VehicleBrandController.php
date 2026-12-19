@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +79,55 @@ class VehicleBrandController extends Controller
         }
     }
 
+    public function brandValidator(Request $request, ?int $updateId = null): \Illuminate\Contracts\Validation\Validator
+    {
+        $brandNameRule = Rule::unique(self::TABLE, 'brand_name');
+
+        if ($updateId !== null) {
+            $brandNameRule->ignore($updateId, 'ID');
+        }
+
+        return Validator::make(
+            $request->all(),
+            [
+                'brand_name' => [
+                    'required',
+                    'string',
+                    'max:100',
+                    $brandNameRule,
+                ],
+                'country' => [
+                    'nullable',
+                    'string',
+                    'max:100',
+                ],
+                'status' => ['required', 'boolean'],
+
+                // IMAGE FUNCTIONALITY: validate real image uploads.
+                'logo' => [
+                    'nullable',
+                    'image',
+                    'mimes:jpg,jpeg,png,webp',
+                    'max:2048',
+                    'dimensions:max_width=6000,max_height=6000',
+                ],
+
+                // IMAGE FUNCTIONALITY: explicit saved-logo removal.
+                'remove_logo' => ['sometimes', 'boolean'],
+            ],
+            [
+                'brand_name.required' => 'Brand name is required.',
+                'brand_name.unique' => 'This vehicle brand already exists.',
+                'brand_name.max' => 'Brand name cannot exceed 100 characters.',
+                'country.max' => 'Country cannot exceed 100 characters.',
+                'logo.image' => 'Please upload a valid image.',
+                'logo.mimes' => 'Logo must be JPG, PNG or WebP.',
+                'logo.max' => 'Logo must not exceed 2 MB.',
+                'logo.dimensions' => 'Logo dimensions must not exceed 6000 × 6000 pixels.',
+            ]
+        );
+    }
+
     // ================= CREATE / UPDATE =================
 
     public function saveVehicleBrand(Request $request)
@@ -116,51 +166,7 @@ class VehicleBrandController extends Controller
 
             $isUpdate = $existingBrand !== null;
 
-            $brandNameRule = Rule::unique(self::TABLE, 'brand_name');
-
-            if ($isUpdate) {
-                $brandNameRule->ignore($existingBrand->ID, 'ID');
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                [
-                    'brand_name' => [
-                        'required',
-                        'string',
-                        'max:100',
-                        $brandNameRule,
-                    ],
-                    'country' => [
-                        'nullable',
-                        'string',
-                        'max:100',
-                    ],
-                    'status' => ['required', 'boolean'],
-
-                    // IMAGE FUNCTIONALITY: validate real image uploads.
-                    'logo' => [
-                        'nullable',
-                        'image',
-                        'mimes:jpg,jpeg,png,webp',
-                        'max:2048',
-                        'dimensions:max_width=6000,max_height=6000',
-                    ],
-
-                    // IMAGE FUNCTIONALITY: explicit saved-logo removal.
-                    'remove_logo' => ['sometimes', 'boolean'],
-                ],
-                [
-                    'brand_name.required' => 'Brand name is required.',
-                    'brand_name.unique' => 'This vehicle brand already exists.',
-                    'brand_name.max' => 'Brand name cannot exceed 100 characters.',
-                    'country.max' => 'Country cannot exceed 100 characters.',
-                    'logo.image' => 'Please upload a valid image.',
-                    'logo.mimes' => 'Logo must be JPG, PNG or WebP.',
-                    'logo.max' => 'Logo must not exceed 2 MB.',
-                    'logo.dimensions' => 'Logo dimensions must not exceed 6000 × 6000 pixels.',
-                ]
-            );
+            $validator = $this->brandValidator($request, $existingBrand?->ID);
 
             if ($validator->fails()) {
                 return response()->json([
@@ -288,6 +294,11 @@ class VehicleBrandController extends Controller
                     ? 'Vehicle brand updated successfully.'
                     : 'Vehicle brand created successfully.',
             ], $isUpdate ? 200 : 201);
+        } catch (UniqueConstraintViolationException) {
+            if (!$committed && $newImagePath) {
+                $this->deleteImageSafely($newImagePath);
+            }
+            return response()->json(['status'=>false, 'errors'=>['brand_name'=>['This vehicle brand already exists.']]], 422);
         } catch (ModelNotFoundException $th) {
             return response()->json([
                 'status' => false,

@@ -61,7 +61,7 @@ class BookingController extends Controller
         ]]);
     }
 
-    public function vehicleFilter(Request $request)
+    public function vehicleFilter(Request $request, ?int $reportPage = null, bool $reportExport = false)
     {
         $this->authorizeStaff($request);
         $data = $request->validate([
@@ -102,14 +102,16 @@ class BookingController extends Controller
                 ->orWhere('brand.brand_name', 'like', $term)->orWhere('model.model_name', 'like', $term));
         }
 
-        $options = $query->orderBy('v.vehicle_number')->limit(20)
-            ->get(['v.ID as id', 'v.vehicle_number', 'brand.brand_name', 'model.model_name'])
+        $total = $reportPage === null ? null : (clone $query)->count();
+        $query->orderBy('v.vehicle_number')->orderBy('v.ID');
+        $reportPage === null ? $query->limit(20) : $query->forPage($reportPage, $reportExport ? 1000 : 50);
+        $options = $query->get(['v.ID as id', 'v.vehicle_number', 'brand.brand_name', 'model.model_name'])
             ->map(function ($vehicle) {
                 $name = trim($vehicle->brand_name . ' ' . $vehicle->model_name);
                 return ['id' => $vehicle->id, 'text' => $name ? $name . ' — ' . $vehicle->vehicle_number : $vehicle->vehicle_number];
             });
 
-        return response()->json(['success' => true, 'data' => $options]);
+        return response()->json(['success' => true, 'data' => $options, 'total'=>$total]);
     }
 
     public function packageFilter(Request $request)
@@ -190,7 +192,29 @@ class BookingController extends Controller
         }, $context);
     }
 
-    public function saveBooking(Request $request, BookingService $service)
+    public function agentDraftPreview(Request $request, BookingService $service): array
+    {
+        $this->authorizeStaff($request);
+        $data = $this->validated($request);
+        $this->checkAgentPickup($data);
+        $service->assertAvailable($data);
+        if (DB::table('vehicle_tb')->where('ID', $data['vehicle_id'])->value('status') !== 'Available') {
+            throw ValidationException::withMessages(['vehicle_id'=>'This vehicle is no longer available. Choose another vehicle.']);
+        }
+        return $service->quote($data, $request->user());
+    }
+
+    private function checkAgentPickup(array $data): void
+    {
+        if ($data['pickup_at'] < now(config('rental.timezone'))->format('Y-m-d\TH:i')) {
+            throw ValidationException::withMessages(['pickup_at'=>'Choose a pickup time that has not passed.']);
+        }
+        if ((int) $data['pickup_branch_id'] !== (int) app(\App\Services\InstallationBranch::class)->current()->ID) {
+            throw ValidationException::withMessages(['pickup_branch_id'=>'The booking location changed. Open a new preview.']);
+        }
+    }
+
+    public function saveBooking(Request $request, BookingService $service, ?array $agentQuote = null)
     {
         $this->authorizeStaff($request);
         $data = $this->validated($request);
@@ -210,7 +234,7 @@ class BookingController extends Controller
             $replayed = true;
             return (int)$saved->ID;
         };
-        $id = DB::transaction(function () use ($request, $service, $data, $requestKey, $requestHash, $replay) {
+        $id = DB::transaction(function () use ($request, $service, $data, $requestKey, $requestHash, $replay, $agentQuote) {
             if (($savedId = $replay()) !== null) return $savedId;
             $existing = isset($data['upd_id']) ? DB::table('booking_tb')->where('ID', $data['upd_id'])->lockForUpdate()->first() : null;
             abort_if(isset($data['upd_id']) && ! $existing, 404, 'Booking not found.');
@@ -233,7 +257,14 @@ class BookingController extends Controller
                 }
                 $service->assertAvailable($data, $existing?->ID);
             }
+            if ($agentQuote !== null) {
+                $this->checkAgentPickup($data);
+                $service->assertAvailable($data);
+            }
             $quote = $service->quote($data, $request->user(), $package);
+            if ($agentQuote !== null && array_diff_key($quote, ['quoted_at'=>true]) != $agentQuote) {
+                throw ValidationException::withMessages(['package_id'=>'The rental price changed. Edit the details and review the new quote.']);
+            }
             $advance = BookingService::cents($data['advance_amount'] ?? '0');
             if ($existing && $advance > 0) {
                 throw ValidationException::withMessages(['advance_amount' => 'Advance payments can only be recorded when creating a booking.']);

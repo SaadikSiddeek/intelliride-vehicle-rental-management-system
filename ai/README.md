@@ -1,0 +1,15 @@
+# IntelliRide AI service
+
+FastAPI hosts the existing IntelliRide chatbot under `ir_chatbot` and the Ollama business agent under `ir_agent`. The Laravel API authenticates the operator and controls all live records, reports and writes. See [agent capabilities](AGENT_CAPABILITIES.md) for permissions and supported workflows.
+
+## Start on Windows
+
+1. Start the existing local MySQL service. In `backend-api`, run `php artisan intelliride:local-status` and confirm the intended localhost schema. Apply the agent migration with `php artisan migrate --path=database/migrations/2026_12_05_100000_create_agent_workspace.php --path=database/migrations/2026_12_05_100100_add_agent_transcript.php --path=database/migrations/2026_12_05_100200_add_agent_message_history.php --path=database/migrations/2026_12_05_100300_enforce_unique_vehicle_brand_names.php`.
+2. Start Ollama. Install the two configured models with `ollama pull llama3.2:latest` and `ollama pull mxbai-embed-large:latest`. The default Ollama URL is `http://127.0.0.1:11434`.
+3. In `ai`, prepare the existing virtual environment with `uv sync` and install the agent dependencies with `uv pip install -r requirements-agent.txt`. Set the private `AI_SERVICE_TOKEN` in both Laravel and FastAPI, and set Laravel's `AI_SERVICE_URL` to `http://127.0.0.1:8008`. The current local checkout uses port 8018. When using that port, set the same port in the FastAPI command. See `.env.example` for model settings and the chatbot provider variables.
+4. In `ai`, run `.\.venv\Scripts\python.exe -m ir_agent.build_knowledge` to index the checked-in workflow guide. Run it again when the guide or embedding model changes. Start FastAPI with `.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8008`.
+5. Start Laravel and Vite with the project's regular local commands. Sign in and open **AI Agent**. The launcher preference is under **Settings → Floating Tools**. Run the Laravel scheduler for expired data cleanup.
+
+To run the real-model browser smoke test, use an isolated writable MySQL schema with a synthetic admin account. From `frontend`, set `INTELLIRIDE_AGENT_ISOLATED_QA=1`, point `INTELLIRIDE_QA_ACCOUNTS` at the existing E2E account fixture JSON outside Git, and run `node tests/e2e/agent.mjs`. The smoke test creates a synthetic brand and customer. Run `node tests/e2e/agent-guided.mjs` for the calendar, search, and draft booking flow. In the isolated fixture, give `QA-001` an Inspection Required status and create an available `QA-AGENT-02` of the same QA Brand and QA Model, with an active `QA Agent Daily` package. The guided test creates a synthetic draft. Leave the selected fixture vehicle free from reservations for its test window.
+
+Run the service tests with `.\.venv\Scripts\python.exe -m unittest discover -v`. The knowledge index defaults to `ai/storage/agent_chroma`. For a container that serves the Agent, install the agent requirements into its virtual environment, provide a private Ollama URL accessible from the container, and mount a writable persistent path for the index.

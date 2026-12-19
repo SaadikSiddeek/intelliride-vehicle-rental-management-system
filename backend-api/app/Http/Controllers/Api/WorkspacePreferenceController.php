@@ -15,12 +15,13 @@ class WorkspacePreferenceController extends Controller
         return response()->json(['data' => [
             'calculator' => $saved ? (bool) $saved->calculator : true,
             'chatbot' => $saved ? (bool) $saved->chatbot : false,
+            'agent' => (bool) ($saved?->agent ?? false),
         ]])->header('Cache-Control', 'private, no-store');
     }
 
     public function update(Request $request)
     {
-        $values = $request->validate(['calculator' => ['sometimes', 'required', 'boolean'], 'chatbot' => ['sometimes', 'required', 'boolean']]);
+        $values = $request->validate(['calculator' => ['sometimes', 'required', 'boolean'], 'chatbot' => ['sometimes', 'required', 'boolean'], 'agent' => ['sometimes', 'required', 'boolean']]);
         if ($values) {
             $now = now();
             DB::table('workspace_preferences_tb')->upsert(

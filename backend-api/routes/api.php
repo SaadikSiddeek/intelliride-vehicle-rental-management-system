@@ -31,6 +31,22 @@ Route::get('/public/ai-health', [\App\Http\Controllers\Api\PublicHelpController:
 Route::get('/public/product', [\App\Http\Controllers\Api\PublicHelpController::class, 'product'])->middleware('throttle:30,1,public-product');
 Route::post('/public/chat', [\App\Http\Controllers\Api\PublicHelpController::class, 'chat'])->middleware('throttle:10,1,public-chat');
 
+Route::prefix('ai/agent')->middleware(['auth:sanctum', 'active.account'])->controller(\App\Http\Controllers\Api\AgentController::class)->group(function () {
+    Route::post('/chat', 'chat')->middleware('throttle:30,1,agent-chat');
+    Route::middleware('throttle:60,1,agent-read')->group(function () {
+        Route::get('/capabilities', 'capabilities');
+        Route::get('/conversations', 'history');
+        Route::get('/conversations/{id}', 'resume')->whereUuid('id');
+        Route::get('/conversations/{id}/report', 'report')->whereUuid('id');
+    });
+    Route::middleware('throttle:20,1,agent-action')->group(function () {
+        Route::post('/conversations/{id}/drilldown', 'drilldown')->whereUuid('id');
+        Route::post('/conversations/{id}/filters', 'filters')->whereUuid('id');
+        Route::post('/conversations/{id}/prepare', 'prepare')->whereUuid('id');
+        Route::post('/conversations/{id}/resolve', 'resolve')->whereUuid('id');
+    });
+});
+
 // Account-scoped workspace actions enforce membership and recipient ownership in their controllers.
 Route::prefix('workspace')->middleware(['auth:sanctum', 'active.account', 'throttle:120,1,workspace'])->group(function () {
         Route::get('preferences', [\App\Http\Controllers\Api\WorkspacePreferenceController::class, 'show']);

@@ -71,8 +71,22 @@ async function browser(name, { acceptDialog = () => false } = {}) {
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++sequence;
-    waiting.set(id, data => data.error ? reject(new Error(data.error.message)) : resolve(data.result));
-    socket.send(JSON.stringify({ id, method, params }));
+    const timer = setTimeout(() => {
+      waiting.delete(id);
+      reject(new Error("Browser did not respond to " + method));
+    }, 10000);
+    waiting.set(id, data => {
+      clearTimeout(timer);
+      if (data.error) reject(new Error(data.error.message));
+      else resolve(data.result);
+    });
+    try {
+      socket.send(JSON.stringify({ id, method, params }));
+    } catch (error) {
+      clearTimeout(timer);
+      waiting.delete(id);
+      reject(error);
+    }
   });
   await call("Runtime.enable");
   await call("Network.enable");

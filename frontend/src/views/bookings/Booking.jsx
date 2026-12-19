@@ -1,3 +1,4 @@
+import useAgentCreate from "@/hooks/useAgentCreate";
 import StatusBadge from "@/components/StatusBadge";
 import { formatStatusCell } from "@/lib/status-presentation";
 import { formatMoney } from "@/lib/display-values.mjs";
@@ -387,6 +388,8 @@ export default function Booking() {
       {input}
     </Field>
   );
+
+  useAgentCreate(can("bookings.create"), openForm);
 
   return (
     <>

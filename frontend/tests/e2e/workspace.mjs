@@ -42,7 +42,9 @@ try {
   await admin.wait("!!document.querySelector('.page-help-dialog ol li')", "Dashboard contextual help opened");
   await admin.click(".page-help-dialog button[aria-label='Close help']");
   await settings(admin);
-  await admin.wait("document.querySelector('[aria-label=\"Enable Floating AI Agent\"]').disabled", "Unconnected Agent is disabled");
+  const expectAgent = process.env.INTELLIRIDE_QA_AGENT === "1";
+  await admin.wait("document.querySelector('[aria-label=\"Enable Floating AI Agent\"]').disabled === " + !expectAgent,
+    expectAgent ? "Connected Agent is available" : "Unconnected Agent is disabled");
   if (!await admin.evaluate("!!document.querySelector('.floating-tool-calculator')")) await launcher(admin, "calculator", true);
   await launcher(admin, "calculator", false);
   await settings(admin);

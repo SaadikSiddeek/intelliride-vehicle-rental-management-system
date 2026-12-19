@@ -9,14 +9,14 @@ class AIServiceGateway
 {
     public function forward(string $path, ?array $payload = null)
     {
-        abort_unless(in_array($path, ['health', 'chat', 'public/chat'], true), 500);
+        abort_unless(in_array($path, ['health', 'chat', 'public/chat', 'agent/health', 'agent/chat'], true), 500);
         $token = config('services.intelliride_ai.token');
         $url = rtrim((string) config('services.intelliride_ai.url'), '/');
         if (! $token || ! $url) {
             return response()->json(['message' => 'The AI service is not configured.'], 503);
         }
         try {
-            $client = Http::acceptJson()->withToken($token)->connectTimeout(3)->timeout($path === 'health' ? 5 : 40);
+            $client = Http::acceptJson()->withToken($token)->withoutRedirecting()->connectTimeout(3)->timeout(match ($path) { 'health', 'agent/health' => 5, 'agent/chat' => 95, default => 40 });
             $response = $payload === null ? $client->get($url.'/'.$path) : $client->post($url.'/'.$path, $payload);
         } catch (ConnectionException) {
             return response()->json(['message' => 'The AI service is unavailable. Start it and retry.'], 503);
@@ -30,6 +30,11 @@ class AIServiceGateway
             };
 
             return response()->json(['message' => $message], $status);
+        }
+        if (str_starts_with($path, 'agent/')) {
+            $data = $response->json();
+            abort_unless(is_array($data), 502, 'The agent returned an invalid response.');
+            return response()->json($data)->header('Cache-Control', 'private, no-store');
         }
         if ($path === 'health') {
             return response()->json([

@@ -1,3 +1,4 @@
+import useAgentCreate from "@/hooks/useAgentCreate";
 import { statusColumn } from "@/lib/status-column";
 import usePermissions from "@/hooks/usePermissions";
 import PermissionGate from "@/components/PermissionGate";
@@ -154,6 +155,8 @@ export default function VehicleBrand() {
     setSuccessMessage("");
     setOpenDrawer(true);
   };
+
+  useAgentCreate(can("brands.create"), openCreateDrawer);
 
   // ================= FETCH FOR EDIT =================
 

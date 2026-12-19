@@ -12,7 +12,7 @@ const constrain = ({ x, y }) => ({ x: clamp(x, window.innerWidth - size), y: cla
 export default function FloatingTool({ tool, label, icon: Icon, shortcut, children, onKeyDown }) {
   const { account, active, setActive, positionVersion } = useWorkspaceTools();
   const key = "intelliride.tools." + account + "." + tool;
-  const slot = tool === "calculator" ? 0 : 1;
+  const slot = { calculator: 0, chatbot: 1, agent: 2 }[tool];
   const open = active === tool;
   const [position, setPosition] = useState(() => {
     try {
@@ -86,8 +86,8 @@ export default function FloatingTool({ tool, label, icon: Icon, shortcut, childr
           <span><GripHorizontal size={14} aria-hidden="true" />{label}</span>
           <div data-float-controls>
             {shortcut}
-            <Button title={tool === "chatbot" ? "Minimise" : "Close"} aria-label={tool === "chatbot" ? "Minimise chatbot" : "Close calculator"} type="button" variant="ghost" size="icon" onClick={close}>
-              {tool === "chatbot" ? <Minus size={16} /> : <X size={16} />}
+            <Button title={tool === "calculator" ? "Close" : "Minimise"} aria-label={tool === "calculator" ? "Close calculator" : "Minimise " + (tool === "agent" ? "agent" : "chatbot")} type="button" variant="ghost" size="icon" onClick={close}>
+              {tool === "calculator" ? <X size={16} /> : <Minus size={16} />}
             </Button>
           </div>
         </header>

@@ -20,10 +20,11 @@ class ReportExportService
         $stream = fopen('php://temp', 'w+');
         fwrite($stream, "\xEF\xBB\xBF");
         fputcsv($stream, $report['columns'], ',', '"', '');
+        $numbers = [...ReportService::NUMBERS, ...($report['money_columns'] ?? [])];
         foreach ($report['rows'] as $row) {
             $values = [];
             foreach ($report['columns'] as $column) {
-                $values[] = in_array($column, ReportService::NUMBERS, true) && is_numeric($row[$column] ?? null) ? $row[$column] : $this->safeText($row[$column] ?? '');
+                $values[] = in_array($column, $numbers, true) && is_numeric($row[$column] ?? null) ? $row[$column] : $this->safeText($row[$column] ?? '');
             }fputcsv($stream, $values, ',', '"', '');
         }rewind($stream);
         $result = stream_get_contents($stream);

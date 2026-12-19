@@ -14,6 +14,44 @@ class FuelTypeController extends Controller
 
     // ================= CREATE / UPDATE =================
 
+    public function registryValidator(Request $request, ?int $updateId = null): \Illuminate\Contracts\Validation\Validator
+    {
+        $nameRule = Rule::unique(
+            self::TABLE,
+            'fuel_type_name'
+        );
+
+        if ($updateId !== null) {
+            $nameRule->ignore($updateId, 'ID');
+        }
+
+        return Validator::make(
+            $request->all(),
+            [
+                'fuel_type_name' => [
+                    'required',
+                    'string',
+                    'max:100',
+                    $nameRule,
+                ],
+                'description' => [
+                    'nullable',
+                    'string',
+                    'max:500',
+                ],
+                'status' => ['required', 'boolean'],
+            ],
+            [
+                'fuel_type_name.required' => 'Fuel type name is required.',
+                'fuel_type_name.unique' => 'This fuel type already exists.',
+                'fuel_type_name.max' => 'Fuel type name cannot exceed 100 characters.',
+                'description.max' => 'Description cannot exceed 500 characters.',
+                'status.required' => 'Status is required.',
+                'status.boolean' => 'Status must be active or inactive.',
+            ]
+        );
+    }
+
     public function saveFuelType(Request $request)
     {
         try {
@@ -46,40 +84,7 @@ class FuelTypeController extends Controller
 
             $isUpdate = $existingFuelType !== null;
 
-            $nameRule = Rule::unique(
-                self::TABLE,
-                'fuel_type_name'
-            );
-
-            if ($isUpdate) {
-                $nameRule->ignore($existingFuelType->ID, 'ID');
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                [
-                    'fuel_type_name' => [
-                        'required',
-                        'string',
-                        'max:100',
-                        $nameRule,
-                    ],
-                    'description' => [
-                        'nullable',
-                        'string',
-                        'max:500',
-                    ],
-                    'status' => ['required', 'boolean'],
-                ],
-                [
-                    'fuel_type_name.required' => 'Fuel type name is required.',
-                    'fuel_type_name.unique' => 'This fuel type already exists.',
-                    'fuel_type_name.max' => 'Fuel type name cannot exceed 100 characters.',
-                    'description.max' => 'Description cannot exceed 500 characters.',
-                    'status.required' => 'Status is required.',
-                    'status.boolean' => 'Status must be active or inactive.',
-                ]
-            );
+            $validator = $this->registryValidator($request, $isUpdate ? (int) $existingFuelType->ID : null);
 
             if ($validator->fails()) {
                 return response()->json([

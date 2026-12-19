@@ -211,8 +211,11 @@ class ReportService
                 $q->join('booking_tb as b', 'b.ID', '=', 'p.booking_id');
             }$q->join('customer_tb as c', 'c.ID', '=', 'b.customer_id')->join('vehicle_tb as v', 'v.ID', '=', 'b.vehicle_id')->join('branch_tb as br', 'br.ID', '=', 'b.pickup_branch_id')->leftJoin('users_tb as u', 'u.ID', '=', 'p.recorded_by')->whereDate('p.paid_on', '>=', $f['from'])->whereDate('p.paid_on', '<=', $f['to']);
             $this->entity($q, $f, ['customer_id' => 'b.customer_id', 'vehicle_id' => 'b.vehicle_id', 'branch_id' => 'b.pickup_branch_id', 'staff_id' => 'u.emp_id']);
+            if (! empty($f['payment_method'])) {
+                $q->where('p.method', $f['payment_method']);
+            }
             foreach ($q->orderBy('p.ID')->select(['p.*', 'c.full_name', 'v.vehicle_number', 'br.branch_name'])->lazy(200) as $p) {
-                yield ['Date' => $p->paid_on, 'Entry' => $kind, 'Reference' => \App\Services\CodeGenerator::reference($kind === 'Booking Advance' ? 'advance' : 'payment', $p->ID), 'Customer' => $p->full_name, 'Vehicle' => $p->vehicle_number, 'Branch' => $p->branch_name, ...$empty, 'Rental Cash Received' => $this->money($p->amount)];
+                yield ['Date' => $p->paid_on, 'Entry' => $kind, 'Reference' => \App\Services\CodeGenerator::reference($kind === 'Booking Advance' ? 'advance' : 'payment', $p->ID), 'Customer' => $p->full_name, 'Vehicle' => $p->vehicle_number, 'Branch' => $p->branch_name, ...$empty, 'Rental Cash Received' => $this->money($p->amount), 'Method' => match ($p->method) {'cash'=>'Cash','card'=>'Card','bank_transfer'=>'Bank transfer',default=>'—'}];
             }
         }
         foreach ($this->depositRows($f) as $d) {

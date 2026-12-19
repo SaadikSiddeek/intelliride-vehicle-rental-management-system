@@ -14,6 +14,44 @@ class VehicleFeaturesController extends Controller
 
     // ================= CREATE / UPDATE =================
 
+    public function registryValidator(Request $request, ?int $updateId = null): \Illuminate\Contracts\Validation\Validator
+    {
+        $featureNameRule = Rule::unique(
+            self::TABLE,
+            'feature_name'
+        );
+
+        if ($updateId !== null) {
+            $featureNameRule->ignore($updateId, 'ID');
+        }
+
+        return Validator::make(
+            $request->all(),
+            [
+                'feature_name' => [
+                    'required',
+                    'string',
+                    'max:100',
+                    $featureNameRule,
+                ],
+                'description' => [
+                    'nullable',
+                    'string',
+                    'max:500',
+                ],
+                'status' => ['required', 'boolean'],
+            ],
+            [
+                'feature_name.required' => 'Feature name is required.',
+                'feature_name.unique' => 'This vehicle feature already exists.',
+                'feature_name.max' => 'Feature name cannot exceed 100 characters.',
+                'description.max' => 'Description cannot exceed 500 characters.',
+                'status.required' => 'Status is required.',
+                'status.boolean' => 'Status must be active or inactive.',
+            ]
+        );
+    }
+
     public function saveVehicleFeature(Request $request)
     {
         try {
@@ -46,40 +84,7 @@ class VehicleFeaturesController extends Controller
 
             $isUpdate = $existingFeature !== null;
 
-            $featureNameRule = Rule::unique(
-                self::TABLE,
-                'feature_name'
-            );
-
-            if ($isUpdate) {
-                $featureNameRule->ignore($existingFeature->ID, 'ID');
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                [
-                    'feature_name' => [
-                        'required',
-                        'string',
-                        'max:100',
-                        $featureNameRule,
-                    ],
-                    'description' => [
-                        'nullable',
-                        'string',
-                        'max:500',
-                    ],
-                    'status' => ['required', 'boolean'],
-                ],
-                [
-                    'feature_name.required' => 'Feature name is required.',
-                    'feature_name.unique' => 'This vehicle feature already exists.',
-                    'feature_name.max' => 'Feature name cannot exceed 100 characters.',
-                    'description.max' => 'Description cannot exceed 500 characters.',
-                    'status.required' => 'Status is required.',
-                    'status.boolean' => 'Status must be active or inactive.',
-                ]
-            );
+            $validator = $this->registryValidator($request, $isUpdate ? (int) $existingFeature->ID : null);
 
             if ($validator->fails()) {
                 return response()->json([

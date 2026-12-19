@@ -1,3 +1,4 @@
+import useAgentCreate from "@/hooks/useAgentCreate";
 import { formatStatusCell } from "@/lib/status-presentation";
 import { vehicleModelDefaults } from "@/lib/vehicle-model-defaults.mjs";
 import usePermissions from "@/hooks/usePermissions";
@@ -337,6 +338,8 @@ export default function VehicleRegistration() {
     setSuccessMessage("");
     setOpenDrawer(true);
   };
+
+  useAgentCreate(can("vehicles.create"), openCreateDrawer);
 
   // ================= FETCH FOR EDIT =================
 

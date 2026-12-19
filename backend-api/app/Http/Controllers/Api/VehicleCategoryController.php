@@ -14,6 +14,47 @@ class VehicleCategoryController extends Controller
 
     // ================= CREATE / UPDATE =================
 
+    public function registryValidator(Request $request, ?int $updateId = null): \Illuminate\Contracts\Validation\Validator
+    {
+        $categoryNameRule = Rule::unique(
+            self::TABLE,
+            'category_name'
+        );
+
+        if ($updateId !== null) {
+            $categoryNameRule->ignore(
+                $updateId,
+                'ID'
+            );
+        }
+
+        return Validator::make(
+            $request->all(),
+            [
+                'category_name' => [
+                    'required',
+                    'string',
+                    'max:100',
+                    $categoryNameRule,
+                ],
+                'description' => [
+                    'nullable',
+                    'string',
+                    'max:500',
+                ],
+                'status' => ['required', 'boolean'],
+            ],
+            [
+                'category_name.required' => 'Category name is required.',
+                'category_name.unique' => 'This vehicle category already exists.',
+                'category_name.max' => 'Category name cannot exceed 100 characters.',
+                'description.max' => 'Description cannot exceed 500 characters.',
+                'status.required' => 'Status is required.',
+                'status.boolean' => 'Status must be active or inactive.',
+            ]
+        );
+    }
+
     public function saveVehicleCategory(Request $request)
     {
         try {
@@ -46,43 +87,7 @@ class VehicleCategoryController extends Controller
 
             $isUpdate = $existingCategory !== null;
 
-            $categoryNameRule = Rule::unique(
-                self::TABLE,
-                'category_name'
-            );
-
-            if ($isUpdate) {
-                $categoryNameRule->ignore(
-                    $existingCategory->ID,
-                    'ID'
-                );
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                [
-                    'category_name' => [
-                        'required',
-                        'string',
-                        'max:100',
-                        $categoryNameRule,
-                    ],
-                    'description' => [
-                        'nullable',
-                        'string',
-                        'max:500',
-                    ],
-                    'status' => ['required', 'boolean'],
-                ],
-                [
-                    'category_name.required' => 'Category name is required.',
-                    'category_name.unique' => 'This vehicle category already exists.',
-                    'category_name.max' => 'Category name cannot exceed 100 characters.',
-                    'description.max' => 'Description cannot exceed 500 characters.',
-                    'status.required' => 'Status is required.',
-                    'status.boolean' => 'Status must be active or inactive.',
-                ]
-            );
+            $validator = $this->registryValidator($request, $isUpdate ? (int) $existingCategory->ID : null);
 
             if ($validator->fails()) {
                 return response()->json([

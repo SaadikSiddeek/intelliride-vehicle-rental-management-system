@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import useConversation from "@/hooks/useConversation";
+import useBusinessAgent from "@/hooks/useBusinessAgent";
 import { workspaceGet, workspacePatch } from "@/lib/workspace-api";
 import { WorkspaceToolsContext } from "./workspace-tools-context";
 
-const defaults = { calculator: true, chatbot: false };
+const defaults = { calculator: true, chatbot: false, agent: false };
 
 export default function WorkspaceToolsProvider({ account, children }) {
   const { pathname } = useLocation();
@@ -16,6 +17,7 @@ export default function WorkspaceToolsProvider({ account, children }) {
   const [attempt, setAttempt] = useState(0);
   const [positionVersion, setPositionVersion] = useState(0);
   const request = useRef(null);
+  const agent = useBusinessAgent(settings.agent || pathname === "/ai/agent" || pathname === "/settings", account);
   const chat = useConversation({ enabled: pathname === "/ai/chatbot" || (settings.chatbot && active === "chatbot") });
 
   useEffect(() => {
@@ -64,6 +66,6 @@ export default function WorkspaceToolsProvider({ account, children }) {
     setPositionVersion(value => value + 1);
   }
 
-  const value = { account, settings, active, setActive, loaded, saving, error, toggle, positionVersion, resetPositions, retry: () => setAttempt(n => n + 1), chat };
+  const value = { account, settings, active, setActive, loaded, saving, error, toggle, positionVersion, resetPositions, retry: () => setAttempt(n => n + 1), chat, agent };
   return <WorkspaceToolsContext.Provider value={value}>{children}</WorkspaceToolsContext.Provider>;
 }

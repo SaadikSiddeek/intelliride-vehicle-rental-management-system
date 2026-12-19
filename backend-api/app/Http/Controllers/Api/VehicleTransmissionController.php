@@ -14,6 +14,45 @@ class VehicleTransmissionController extends Controller
 
     // ================= CREATE / UPDATE =================
 
+    public function registryValidator(Request $request, ?int $updateId = null): \Illuminate\Contracts\Validation\Validator
+    {
+        $nameRule = Rule::unique(
+            self::TABLE,
+            'transmission_name'
+        );
+
+        if ($updateId !== null) {
+            // Ignore only the verified existing database record.
+            $nameRule->ignore($updateId, 'ID');
+        }
+
+        return Validator::make(
+            $request->all(),
+            [
+                'transmission_name' => [
+                    'required',
+                    'string',
+                    'max:100',
+                    $nameRule,
+                ],
+                'description' => [
+                    'nullable',
+                    'string',
+                    'max:500',
+                ],
+                'status' => ['required', 'boolean'],
+            ],
+            [
+                'transmission_name.required' => 'Transmission name is required.',
+                'transmission_name.unique' => 'This transmission type already exists.',
+                'transmission_name.max' => 'Transmission name cannot exceed 100 characters.',
+                'description.max' => 'Description cannot exceed 500 characters.',
+                'status.required' => 'Status is required.',
+                'status.boolean' => 'Status must be active or inactive.',
+            ]
+        );
+    }
+
     public function saveVehicleTransmission(Request $request)
     {
         try {
@@ -46,41 +85,7 @@ class VehicleTransmissionController extends Controller
 
             $isUpdate = $existingTransmission !== null;
 
-            $nameRule = Rule::unique(
-                self::TABLE,
-                'transmission_name'
-            );
-
-            if ($isUpdate) {
-                // Ignore only the verified existing database record.
-                $nameRule->ignore($existingTransmission->ID, 'ID');
-            }
-
-            $validator = Validator::make(
-                $request->all(),
-                [
-                    'transmission_name' => [
-                        'required',
-                        'string',
-                        'max:100',
-                        $nameRule,
-                    ],
-                    'description' => [
-                        'nullable',
-                        'string',
-                        'max:500',
-                    ],
-                    'status' => ['required', 'boolean'],
-                ],
-                [
-                    'transmission_name.required' => 'Transmission name is required.',
-                    'transmission_name.unique' => 'This transmission type already exists.',
-                    'transmission_name.max' => 'Transmission name cannot exceed 100 characters.',
-                    'description.max' => 'Description cannot exceed 500 characters.',
-                    'status.required' => 'Status is required.',
-                    'status.boolean' => 'Status must be active or inactive.',
-                ]
-            );
+            $validator = $this->registryValidator($request, $isUpdate ? (int) $existingTransmission->ID : null);
 
             if ($validator->fails()) {
                 return response()->json([

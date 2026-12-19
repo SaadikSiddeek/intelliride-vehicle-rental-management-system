@@ -44,7 +44,7 @@ class ReportController extends Controller
     public function build(Request $r, ReportService $service): array
     {
         app(RentalController::class)->authorizeStaff($r);
-        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'overdue_only' => ['nullable', 'boolean'], 'type' => ['required', Rule::in(array_keys(ReportService::TYPES))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'customer_id' => ['nullable', 'integer', 'min:1'], 'vehicle_id' => ['nullable', 'integer', 'min:1'], 'branch_id' => ['nullable', 'integer', 'min:1'], 'staff_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', 'string', 'max:40'], 'include_identity' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:10,200']]);
+        $f = $r->validate(['q' => ['nullable', 'string', 'max:100'], 'overdue_only' => ['nullable', 'boolean'], 'payment_method' => ['nullable', Rule::in(['cash','bank_transfer','card'])], 'include_payment_method' => ['nullable','boolean'], 'type' => ['required', Rule::in(array_keys(ReportService::TYPES))], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'customer_id' => ['nullable', 'integer', 'min:1'], 'vehicle_id' => ['nullable', 'integer', 'min:1'], 'branch_id' => ['nullable', 'integer', 'min:1'], 'staff_id' => ['nullable', 'integer', 'min:1'], 'status' => ['nullable', 'string', 'max:40'], 'include_identity' => ['nullable', 'boolean'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'between:10,200']]);
         if (! empty($f['include_identity'])) {
             abort_unless(app(\App\Services\AccessService::class)->identity($r->user()), 403, 'Identity export permission is required.');
         }
@@ -57,6 +57,9 @@ class ReportController extends Controller
             throw ValidationException::withMessages(['to' => 'End date cannot precede start date.']);
         }
         $columns = $service->columns($f['type'], ! empty($f['include_identity']));
+        if ($f['type'] === 'financial' && ! empty($f['include_payment_method'])) {
+            $columns[] = 'Method';
+        }
         $permissions = app(\App\Services\PermissionService::class);
         if ($permissions->enabled() && ! $permissions->can($r->user(), 'reports.finance')) {
             $columns = array_values(array_diff($columns, ReportService::MONEY_COLUMNS));

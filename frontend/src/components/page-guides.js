@@ -179,9 +179,12 @@ export const pageGuides = {
   ],
   "/ai/agent": [
     "AI Agent",
-    "The agent workspace is awaiting a connected agent.",
+    "Ask business questions and work with current IntelliRide records.",
     [
-      "Use AI Chatbot for workflow guidance while agent actions are unavailable."
+      "Name what to measure and how to group it, such as collected payments by transmission and payment method.",
+      "Add the period in ordinary words. Open Rental history on a report row to see the matching rentals.",
+      "Use Download CSV to save the report. Conversation history keeps earlier reports so you can reopen them.",
+      "When creating a record, review the details and confirm or cancel. Your account permissions determine which operations are available."
     ]
   ],
   "/messages": [

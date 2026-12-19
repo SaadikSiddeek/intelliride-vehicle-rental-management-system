@@ -57,9 +57,8 @@ class CustomerController extends Controller
 
     // ================= CREATE / UPDATE =================
 
-    public function saveCustomer(Request $request)
+    public function customerValidator(Request $request): \Illuminate\Contracts\Validation\Validator
     {
-        $this->authorizeStaff($request);
 
         $phoneRules = [
             'string',
@@ -114,7 +113,7 @@ class CustomerController extends Controller
             $rules[$slot] = ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
         }
 
-        $validator = Validator::make($request->all(), $rules, [
+        return Validator::make($request->all(), $rules, [
             'full_name.required' => 'Full name is required.',
             'mobile.required' => 'Mobile number is required.',
             'country.required_if' => 'Country is required for tourist customers.',
@@ -122,12 +121,14 @@ class CustomerController extends Controller
             'licence_country.required_with' => 'Enter the country that issued the driving licence.',
             'block_reason.required_if' => 'Enter a reason for blocking this customer.',
         ]);
+    }
 
+    public function saveCustomer(Request $request)
+    {
+        $this->authorizeStaff($request);
+        $validator = $this->customerValidator($request);
         if ($validator->fails()) {
-            return response()->json([
-                'status' => false,
-                'errors' => $validator->errors(),
-            ], 422);
+            return response()->json(['status'=>false, 'errors'=>$validator->errors()],422);
         }
 
         $data = $validator->validated();
