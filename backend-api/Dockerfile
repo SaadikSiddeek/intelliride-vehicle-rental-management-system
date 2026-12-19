@@ -41,4 +41,4 @@ RUN mkdir -p storage/framework/cache \
 
 EXPOSE 10000
 
-CMD ["apache2-foreground"]
+CMD ["/bin/sh", "-c", "php artisan migrate --force && php artisan storage:link && exec apache2-foreground"]
